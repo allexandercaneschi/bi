@@ -7,9 +7,11 @@ tres sub-abas no painel modelo ("Monitoramento de atividade › Visão geral", "
 "› Mapa da semana"; o fork mostra o " › " como aba dentro de aba) e os filtros "Colaborador" e "Período"
 (o mesmo filtro de datas do Metabase usado em "Atendimentos e Contratos"; padrao: Hoje; no mapa da semana:
 ultimos 7 dias). O filtro "Cliente" do painel modelo e reaproveitado. Tambem cria os filtros "Setor", "Computador",
-"Programa ou site" e "Hora". O cartao "Comunicação" mostra o tempo em WhatsApp e similares por motivo.
+"Programa ou site", "Subcategoria" (varios valores) e "Hora". O cartao "Comunicação" mostra o tempo em WhatsApp
+e similares por motivo; "Tempo por subcategoria" e "Programas e sites em detalhe" usam as subcategorias do ALL Watcher
+(migracoes 0012 e 0013: bi.atividade.subcategoria/dominio, bi.prints.subcategoria/dominio e bi.subcategorias).
 
-Filtro cruzado: clicar num colaborador, computador, programa, hora ou dia (barra do "Dia a dia") aplica o filtro
+Filtro cruzado: clicar num colaborador, computador, programa, subcategoria, hora ou dia (barra do "Dia a dia") aplica o filtro
 do painel correspondente (chaves "cliques"/"clique_grafico" dos cartoes). Uma linha de texto em cada sub-aba mostra
 os filtros aplicados e como limpar.
 
@@ -54,8 +56,10 @@ BASE = """WITH n AS (
     [[AND dispositivo = {{computador}}]]
     [[AND programa = {{programa}}]]
     [[AND hora = {{hora}}]]
+    AND {{subcategoria}}
 )
 """
+# {{subcategoria}} e filtro de campo (como o periodo): aceita varios valores e, vazio, vira 1 = 1.
 # Mesmos filtros para bi.dispositivos (apelido d). A view nao tem setor: vale o setor que o colaborador tem na atividade.
 FILTRO_DISP = ("[[AND d.colaborador IN (SELECT s.colaborador FROM bi.atividade s "
                "WHERE s.cliente = '__ALL_WATCHER__' AND s.setor = {{setor}})]] "
@@ -118,7 +122,7 @@ CARDS = [
              "max(n.fim) AS \"Último uso\" FROM n GROUP BY 1 ORDER BY 6 DESC, 1"),
      "viz": {}},
     {"name": "Pontos de atenção", "display": "custom:all-avisos", "size": (8, 9), "use": "nd",
-     "cliques": {"Colaborador": "colaborador", "Computador": "computador"}, "sem": {"programa", "hora"},
+     "cliques": {"Colaborador": "colaborador", "Computador": "computador"}, "sem": {"programa", "hora", "subcategoria"},
      "description": "Só aparece o que foge do normal. Clique num aviso para ver só aquele colaborador ou computador.",
      "sql": ("""SELECT msg AS "O que chamou a atenção", nivel AS "Nível",
        colaborador AS "Colaborador", computador AS "Computador" FROM (
@@ -144,6 +148,19 @@ CARDS = [
                     AND d.situacao = 'Sem contato ha mais de 1 dia' """ + FILTRO_DISP + """)
 ) z ORDER BY o, msg"""), "viz": {}},
 
+    {"name": "Tempo por subcategoria", "display": "row", "size": (24, 8), "use": "n",
+     "clique_grafico": {"Subcategoria": "subcategoria"},
+     "description": ("Horas em cada subcategoria (ERP, E-mail, Mensagens...), separadas por tipo de uso. "
+                     "Clique numa barra para ver só aquela subcategoria."),
+     "sql": ("SELECT COALESCE(n.subcategoria, 'Sem subcategoria') AS \"Subcategoria\", " + TIPO + ' AS "Tipo", '
+             'round(sum(n.seg_ativo) / 3600.0, 2) AS "Horas" '
+             "FROM n WHERE n.categoria <> 'parado' GROUP BY 1, 2, " + ORDEM_TIPO + " "
+             "ORDER BY sum(sum(n.seg_ativo)) OVER (PARTITION BY COALESCE(n.subcategoria, 'Sem subcategoria')) DESC, 1, "
+             + ORDEM_TIPO),
+     "viz": {"graph.dimensions": ["Subcategoria", "Tipo"], "graph.metrics": ["Horas"],
+             "stackable.stack_type": "stacked", "graph.x_axis.title_text": "", "graph.y_axis.title_text": "Horas",
+             "series_settings": {"Produtivo": {"color": GREEN}, "Neutro": {"color": GRAY},
+                                 "Fora do trabalho": {"color": ORANGE}}}},
     {"name": "Dia a dia", "display": "bar", "size": (24, 6), "use": "n", "clique_grafico": {"Dia": "periodo"},
      "description": "Horas trabalhadas em cada dia, separadas por tipo de uso. Clique numa barra para ver só aquele dia.",
      # Dia como texto AAAA-MM-DD: com data pura o clique mandaria "2026-11-23T00:00:00" e o filtro mostraria "00:00".
@@ -197,16 +214,28 @@ CARDS = [
      "viz": {}},
     {"name": "Telas capturadas", "display": "custom:all-galeria", "size": (12, 9), "use": "p",
      "description": "Imagens da tela do colaborador, uma a cada alguns minutos. Clique numa imagem para ampliar.",
+     # Legenda: programa, site (dominio, so navegadores) e subcategoria, ex.: "Google Chrome · mail.google.com (E-mail)"
      "sql": ('SELECT url AS "Tela", capturado_em AS "Quando", colaborador AS "Colaborador", '
-             'programa AS "Programa ou site" FROM bi.prints '
+             "programa || COALESCE(' · ' || dominio, '') || COALESCE(' (' || subcategoria || ')', '') "
+             'AS "Programa ou site" FROM bi.prints '
              "WHERE cliente = '__ALL_WATCHER__' AND {{periodo}} "
              "[[AND setor = {{setor}}]] [[AND colaborador = {{colaborador}}]] [[AND dispositivo = {{computador}}]] "
              "[[AND programa = {{programa}}]] [[AND extract(hour FROM capturado_em)::int = {{hora}}]] "
+             "AND {{subcategoria}} "
              "ORDER BY capturado_em DESC LIMIT 24"),
+     "viz": {}},
+    {"name": "Programas e sites em detalhe", "display": "table", "size": (24, 8), "use": "n",
+     "cliques": {"Programa ou site": "programa", "Subcategoria": "subcategoria"},
+     "description": ("Cada programa com a subcategoria e, nos navegadores, o site (domínio) da aba ativa. "
+                     "Clique num programa ou numa subcategoria para filtrar a página."),
+     "sql": ('SELECT n.programa AS "Programa ou site", n.dominio AS "Site", n.subcategoria AS "Subcategoria", '
+             + TIPO + ' AS "Tipo", ' + HM.format(m="sum(n.seg_ativo) / 60") + ' AS "Tempo" '
+             "FROM n WHERE n.categoria <> 'parado' GROUP BY 1, 2, 3, 4 HAVING sum(n.seg_ativo) >= 60 "
+             "ORDER BY sum(n.seg_ativo) DESC LIMIT 50"),
      "viz": {}},
 
     {"name": "Mapa da semana", "display": "custom:all-mapa-de-calor", "size": (24, 8), "use": "n",
-     "cliques": {"Colaborador": "colaborador"}, "sem": {"programa", "hora"},
+     "cliques": {"Colaborador": "colaborador"}, "sem": {"programa", "hora", "subcategoria"},
      "description": ("Cada quadrado mostra a % do tempo trabalhando que foi em programas produtivos naquele dia da semana. "
                      "Clique no nome ou num quadrado para ver só aquele colaborador."),
      "sql": ('SELECT n.colaborador AS "Colaborador", '
@@ -239,12 +268,13 @@ TABS = [
                "(navegador, mensagens) e **Fora do trabalho** são redes sociais, vídeos e jogos. O tempo em que o "
                "computador ficou parado não conta. Clique no cartão de um colaborador para ver só ele."),
      "cards": ["Colaboradores monitorados", "Tempo trabalhando por dia", "Tempo em programas produtivos",
-               "Tempo fora do trabalho", "Como o tempo foi usado", "Colaboradores", "Pontos de atenção", "Dia a dia",
-               "Comunicação"]},
+               "Tempo fora do trabalho", "Como o tempo foi usado", "Colaboradores", "Pontos de atenção",
+               "Tempo por subcategoria", "Dia a dia", "Comunicação"]},
     {"sub": "Dia do colaborador", "periodo": "geral",
      "texto": ("**Um colaborador, um dia.** Escolha o colaborador (e o período) nos filtros acima. Abaixo ficam o resumo, "
                "as horas em que o computador foi usado, os programas e sites mais usados e as telas capturadas."),
-     "cards": ["Resumo do dia", "Uso ao longo do dia", "Onde o tempo foi gasto", "Telas capturadas"]},
+     "cards": ["Resumo do dia", "Uso ao longo do dia", "Onde o tempo foi gasto", "Telas capturadas",
+               "Programas e sites em detalhe"]},
     {"sub": "Mapa da semana", "periodo": "semana",
      "texto": ("**Quem destoa aparece de relance.** O mapa mostra, por colaborador e dia da semana, a parte do tempo "
                "gasta em programas produtivos. Embaixo, os computadores da empresa agora e os programas mais usados pela equipe."),
@@ -254,7 +284,9 @@ TABS = [
 # Filtros de periodo do painel: id, nome do filtro, padrao
 PERIODOS = {"geral": {"id": "all_w_periodo", "slug": "periodo_atividade", "default": "thisday"},
             "semana": {"id": "all_w_periodo_semana", "slug": "periodo_semana", "default": "past7days~"}}
-DIA_FIELD = {}  # preenchido em main(): {"atividade": id do campo bi.atividade.dia, "prints": id de bi.prints.dia}
+# preenchido em main(): {"atividade": {"dia": id, "subcategoria": id}, "prints": {...}} (campos de bi.atividade e bi.prints)
+DIA_FIELD = {}
+CAMPOS = ("dia", "subcategoria")  # variaveis que sao filtros de campo: periodo -> dia, subcategoria -> subcategoria
 
 
 class Api:
@@ -281,34 +313,44 @@ def full_sql(c):
 CLIENTE_PADRAO = None  # definido em main(): cliente padrao do filtro do painel
 
 NOMES_FILTRO = {"all_cliente": "Cliente", "setor": "Setor", "colaborador": "Colaborador", "computador": "Computador",
-                "programa": "Programa ou site", "hora": "Hora"}
+                "programa": "Programa ou site", "subcategoria": "Subcategoria", "hora": "Hora"}
 
-# Filtros do painel ligados por variavel SQL. "lista": coluna de bi.atividade que alimenta a lista de valores.
+# Filtros do painel ligados por variavel SQL. "lista": coluna de bi.atividade que alimenta a lista de valores
+# ("sql": consulta propria da lista). "campo": filtro de campo (varios valores), nao variavel de texto.
 FILTROS = [
     {"var": "setor", "id": "all_w_setor", "slug": "setor", "lista": "setor"},
     {"var": "colaborador", "id": "all_colaborador", "slug": "colaborador", "lista": "colaborador"},
     {"var": "computador", "id": "all_w_computador", "slug": "computador", "lista": "dispositivo"},
     {"var": "programa", "id": "all_w_programa", "slug": "programa", "lista": "programa"},
+    # Subcategorias (cadastro geral do ALL Watcher, bi.subcategorias): so as que o cliente usou.
+    {"var": "subcategoria", "id": "all_w_subcategoria", "slug": "subcategoria", "lista": "subcategoria", "campo": True,
+     "sql": ('SELECT s.nome AS "Subcategoria" FROM bi.subcategorias s WHERE EXISTS (SELECT 1 FROM bi.atividade a '
+             "WHERE a.cliente = '__ALL_WATCHER__' AND a.subcategoria = s.nome) ORDER BY 1")},
     {"var": "hora", "id": "all_w_hora", "slug": "hora", "lista": None},
 ]
 
 # Cartao de texto de cada sub-aba que mostra os filtros aplicados por clique e como limpar.
 # [[...]] so aparece quando o filtro tem valor (variaveis de texto do Metabase).
 TEXTO_FILTROS = ("[[Setor: **{{setor}}** · ]][[Colaborador: **{{colaborador}}** · ]][[Computador: **{{computador}}** · ]]"
-                 "[[Programa ou site: **{{programa}}** · ]][[Hora: **{{hora}}h** · ]]"
-                 "**Filtre com um clique:** clique num colaborador, computador, programa, hora ou dia. "
+                 "[[Programa ou site: **{{programa}}** · ]][[Subcategoria: **{{subcategoria}}** · ]][[Hora: **{{hora}}h** · ]]"
+                 "**Filtre com um clique:** clique num colaborador, computador, programa, subcategoria, hora ou dia. "
                  "Para desfazer, clique no **×** do filtro, lá em cima.")
 
 
-def tags_for(sql, dia_field=None):
+def tags_for(sql, campos=None):
     """Variaveis do SQL. O cliente ganha valor padrao: sem ele o Metabase nao consegue calcular as colunas da
-    pergunta ao salvar (o fork exige um cliente) e as listas de filtro viram caixa de texto. O periodo e um
-    filtro de campo (data/todas as opcoes) sobre a coluna dia da tabela usada."""
+    pergunta ao salvar (o fork exige um cliente) e as listas de filtro viram caixa de texto. O periodo e a
+    subcategoria sao filtros de campo sobre as colunas dia e subcategoria da tabela usada (campos = DIA_FIELD[...])."""
     tags = {}
     for name in sorted(set(re.findall(r"\{\{\s*(\w+)\s*\}\}", sql))):
-        if name == "periodo" and dia_field:
+        if name == "periodo" and campos:
             tags[name] = {"id": "all-w-periodo", "name": name, "display-name": "Período", "type": "dimension",
-                          "dimension": ["field", dia_field, None], "widget-type": "date/all-options"}
+                          "dimension": ["field", campos["dia"], None], "widget-type": "date/all-options"}
+            continue
+        if name == "subcategoria" and campos:
+            tags[name] = {"id": "all-w-subcategoria", "name": name, "display-name": "Subcategoria",
+                          "type": "dimension", "dimension": ["field", campos["subcategoria"], None],
+                          "widget-type": "string/="}
             continue
         tags[name] = {"id": f"all-w-{name}", "name": name, "type": "number" if name == "hora" else "text",
                       "display-name": NOMES_FILTRO.get(name, name)}
@@ -322,7 +364,7 @@ def card_params(tags):
     out = []
     for n, t in tags.items():
         if t["type"] == "dimension":
-            out.append({"id": t["id"], "type": "date/all-options", "name": t["display-name"], "slug": n,
+            out.append({"id": t["id"], "type": t["widget-type"], "name": t["display-name"], "slug": n,
                         "target": ["dimension", ["template-tag", n]]})
         else:
             out.append({"id": t["id"], "type": "number/=" if t["type"] == "number" else "category",
@@ -340,16 +382,16 @@ def crossfilter(colunas):
 
 
 def campo_dia(api, db_id):
-    """Ids dos campos dia de bi.atividade e bi.prints."""
+    """Ids dos campos dia e subcategoria de bi.atividade e bi.prints."""
     meta = api.call("GET", f"/api/database/{db_id}/metadata")
     ids = {}
     for t in meta["tables"]:
         if t.get("schema") == "bi" and t["name"] in ("atividade", "prints"):
-            for f in t["fields"]:
-                if f["name"] == "dia":
-                    ids[t["name"]] = f["id"]
-    if len(ids) != 2:
-        sys.exit("Nao achei bi.atividade.dia e bi.prints.dia no banco (rode a migracao 0004_bi.sql e sincronize o banco).")
+            ids[t["name"]] = {f["name"]: f["id"] for f in t["fields"] if f["name"] in CAMPOS}
+    faltam = [f"bi.{t}.{c}" for t in ("atividade", "prints") for c in CAMPOS if c not in ids.get(t, {})]
+    if faltam:
+        sys.exit("Nao achei " + ", ".join(faltam) + " no banco (rode as migracoes do ALL Watcher, ate a 0013, "
+                 "e sincronize o banco no Metabase: Admin > Bancos de dados > Sincronizar).")
     return ids
 
 
@@ -389,7 +431,7 @@ def main():
         print("\nNada foi criado. Rode com --aplicar.")
         return
 
-    # filtros Setor, Colaborador, Computador e Programa (listas alimentadas por perguntas) e Hora (número)
+    # filtros Setor, Colaborador, Computador, Programa e Subcategoria (listas alimentadas por perguntas) e Hora (número)
     cliente = param["cliente"]
     itens = api.call("GET", f"/api/collection/{coll}/items?models=card")["data"]
     filtros = {}
@@ -400,9 +442,9 @@ def main():
                                  "sectionId": "number"}
             continue
         titulo = f"Lista · {nome} (watcher)"
-        lista_sql = (f"SELECT DISTINCT a.{f['lista']} AS \"{nome}\" FROM bi.atividade a "
-                     f"WHERE a.cliente = '__ALL_WATCHER__' AND a.{f['lista']} IS NOT NULL ORDER BY 1"
-                     "\n/* {{all_cliente}} */")
+        lista_sql = (f.get("sql") or (f"SELECT DISTINCT a.{f['lista']} AS \"{nome}\" FROM bi.atividade a "
+                                      f"WHERE a.cliente = '__ALL_WATCHER__' AND a.{f['lista']} IS NOT NULL ORDER BY 1")
+                     ) + "\n/* {{all_cliente}} */"
         for item in itens:
             if item["name"].startswith(titulo):
                 api.call("PUT", f"/api/card/{item['id']}", {"archived": True})
@@ -421,7 +463,8 @@ def main():
                  "sectionId": "date", "default": v["default"]} for v in PERIODOS.values()]
     meus = {f["slug"] for f in FILTROS} | {v["slug"] for v in PERIODOS.values()}
     outros = [p for p in dash["parameters"] if p["slug"] not in meus]
-    params = outros + [filtros["setor"], filtros["colaborador"]] + periodos + [filtros[v] for v in ("computador", "programa", "hora")]
+    params = outros + [filtros["setor"], filtros["colaborador"]] + periodos + [
+        filtros[v] for v in ("computador", "programa", "subcategoria", "hora")]
 
     # abas: remove as antigas de monitoramento (e suas perguntas) e cria as tres sub-abas
     antigas = [t for t in dash["tabs"] if re.search(r"monitora", t["name"], re.I)]
@@ -450,7 +493,7 @@ def main():
         new.append({
             "id": next_id[0], "card_id": None, "dashboard_tab_id": tab_id, "row": 3, "col": 0, "size_x": 24, "size_y": 2,
             "parameter_mappings": [{"parameter_id": filtros[v]["id"], "card_id": None, "target": ["text-tag", v]}
-                                   for v in ("setor", "colaborador", "computador", "programa", "hora")],
+                                   for v in ("setor", "colaborador", "computador", "programa", "subcategoria", "hora")],
             "series": [],
             "visualization_settings": {
                 "virtual_card": {"name": None, "display": "text", "visualization_settings": {},
@@ -463,14 +506,14 @@ def main():
             if col + w > 24:
                 row, col, line_h = row + line_h, 0, 0
             sql = full_sql(c)
-            dia = DIA_FIELD["prints" if "p" in c["use"] else "atividade"]
+            campos = DIA_FIELD["prints" if "p" in c["use"] else "atividade"]
             viz = json.loads(json.dumps(c["viz"]))
             created = api.call("POST", "/api/card", {
                 "name": c["name"], "display": c["display"], "collection_id": coll,
                 "description": c.get("description"), "visualization_settings": viz,
-                "parameters": card_params(tags_for(sql, dia)),
+                "parameters": card_params(tags_for(sql, campos)),
                 "dataset_query": {"database": db["id"], "type": "native",
-                                  "native": {"query": sql, "template-tags": tags_for(sql, dia)}}})
+                                  "native": {"query": sql, "template-tags": tags_for(sql, campos)}}})
             used = set(re.findall(r"\{\{\s*(\w+)\s*\}\}", sql))
             maps = [{"parameter_id": cliente["id"], "card_id": created["id"],
                      "target": ["variable", ["template-tag", CLIENT_TAG]]}]
@@ -478,10 +521,11 @@ def main():
                 maps.append({"parameter_id": per["id"], "card_id": created["id"],
                              "target": ["dimension", ["template-tag", "periodo"]]})
             sem = c.get("sem", set())
+            campo = {f["var"] for f in FILTROS if f.get("campo")}
             for var, f in filtros.items():
                 if var in used and var not in sem:
                     maps.append({"parameter_id": f["id"], "card_id": created["id"],
-                                 "target": ["variable", ["template-tag", var]]})
+                                 "target": ["dimension" if var in campo else "variable", ["template-tag", var]]})
             # id do filtro do painel para cada nome usado em "cliques" ("periodo" = periodo da aba)
             alvo = {**{v: f["id"] for v, f in filtros.items()}, "periodo": per["id"]}
             dviz = {}

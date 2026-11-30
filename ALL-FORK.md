@@ -172,6 +172,11 @@ Computador, Programa ou site, Hora e Período (barra do gráfico "Dia a dia"; ba
 Colaborador) e mostra, em cada sub-aba, uma linha com os filtros aplicados e como limpar. Também cria o filtro
 Setor (`bi.atividade.setor` / `bi.prints.setor`; nos cartões de computadores vale o setor do colaborador) e o
 cartão "Comunicação" (minutos por dia em WhatsApp e similares, por motivo: entre tarefas, dentro da cota, acima da cota).
+Subcategorias do ALL Watcher (ERP, E-mail, Mensagens...; migrações 0012 e 0013): filtro **Subcategoria** (filtro de
+campo sobre `bi.atividade.subcategoria` / `bi.prints.subcategoria`, aceita vários valores; a lista vem de
+`bi.subcategorias`, só com as que o cliente usou), cartão "Tempo por subcategoria" (barras por tipo; clicar filtra a
+subcategoria), tabela "Programas e sites em detalhe" (programa, site/domínio, subcategoria, tipo e tempo) e a legenda
+das telas capturadas com o site e a subcategoria. Se as colunas novas não aparecerem, sincronize o banco no Metabase.
 
 Para criar uma nova: copie um arquivo de `AllViz/`, troque o identificador e adicione em `AllViz/index.ts`.
 
