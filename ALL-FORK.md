@@ -168,8 +168,10 @@ Clique: as visualizações usam o comportamento configurado no painel para a col
 | Lista de avisos | aviso → `Computador` ou, sem ele, `Colaborador` (colunas que não aparecem na tela) |
 
 O painel modelo de monitoramento (`bin/all-watcher-painel.py`) já liga esses cliques aos filtros Colaborador,
-Computador, Programa ou site, Hora e Período (barra do gráfico "Dia a dia") e mostra, em cada sub-aba, uma
-linha com os filtros aplicados e como limpar.
+Computador, Programa ou site, Hora e Período (barra do gráfico "Dia a dia"; barra do gráfico "Comunicação" →
+Colaborador) e mostra, em cada sub-aba, uma linha com os filtros aplicados e como limpar. Também cria o filtro
+Setor (`bi.atividade.setor` / `bi.prints.setor`; nos cartões de computadores vale o setor do colaborador) e o
+cartão "Comunicação" (minutos por dia em WhatsApp e similares, por motivo: entre tarefas, dentro da cota, acima da cota).
 
 Para criar uma nova: copie um arquivo de `AllViz/`, troque o identificador e adicione em `AllViz/index.ts`.
 

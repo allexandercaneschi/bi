@@ -6,8 +6,8 @@ Cria as perguntas (SQL sobre as views do schema `bi` do banco do ALL Watcher, co
 tres sub-abas no painel modelo ("Monitoramento de atividade › Visão geral", "› Dia do colaborador" e
 "› Mapa da semana"; o fork mostra o " › " como aba dentro de aba) e os filtros "Colaborador" e "Período"
 (o mesmo filtro de datas do Metabase usado em "Atendimentos e Contratos"; padrao: Hoje; no mapa da semana:
-ultimos 7 dias). O filtro "Cliente" do painel modelo e reaproveitado. Tambem cria os filtros "Computador",
-"Programa ou site" e "Hora".
+ultimos 7 dias). O filtro "Cliente" do painel modelo e reaproveitado. Tambem cria os filtros "Setor", "Computador",
+"Programa ou site" e "Hora". O cartao "Comunicação" mostra o tempo em WhatsApp e similares por motivo.
 
 Filtro cruzado: clicar num colaborador, computador, programa, hora ou dia (barra do "Dia a dia") aplica o filtro
 do painel correspondente (chaves "cliques"/"clique_grafico" dos cartoes). Uma linha de texto em cada sub-aba mostra
@@ -49,14 +49,17 @@ BASE = """WITH n AS (
   SELECT * FROM bi.atividade
   WHERE cliente = '__ALL_WATCHER__'
     AND {{periodo}}
+    [[AND setor = {{setor}}]]
     [[AND colaborador = {{colaborador}}]]
     [[AND dispositivo = {{computador}}]]
     [[AND programa = {{programa}}]]
     [[AND hora = {{hora}}]]
 )
 """
-# Mesmos filtros para bi.dispositivos (apelido d).
-FILTRO_DISP = "[[AND d.colaborador = {{colaborador}}]] [[AND d.dispositivo = {{computador}}]]"
+# Mesmos filtros para bi.dispositivos (apelido d). A view nao tem setor: vale o setor que o colaborador tem na atividade.
+FILTRO_DISP = ("[[AND d.colaborador IN (SELECT s.colaborador FROM bi.atividade s "
+               "WHERE s.cliente = '__ALL_WATCHER__' AND s.setor = {{setor}})]] "
+               "[[AND d.colaborador = {{colaborador}}]] [[AND d.dispositivo = {{computador}}]]")
 
 PCT_PROD = ("COALESCE(round(100.0 * sum(n.seg_ativo) FILTER (WHERE n.categoria = 'produtivo') "
             "/ NULLIF(sum(n.seg_ativo), 0)), 0)::int")
@@ -65,6 +68,11 @@ PCT_NEUTRO = ("COALESCE(round(100.0 * sum(n.seg_ativo) FILTER (WHERE n.categoria
 PCT_FORA = ("COALESCE(round(100.0 * sum(n.seg_ativo) FILTER (WHERE n.categoria = 'improdutivo') "
             "/ NULLIF(sum(n.seg_ativo), 0)), 0)::int")
 ORDEM_TIPO = ("CASE n.categoria WHEN 'produtivo' THEN 1 WHEN 'neutro' THEN 2 WHEN 'improdutivo' THEN 3 ELSE 4 END")
+# Comunicacao (WhatsApp etc.): bi.atividade.motivo = entre tarefas | dentro da cota | acima da cota (migracao 0009).
+MOTIVO = ("CASE n.motivo WHEN 'entre tarefas' THEN 'Entre tarefas' WHEN 'dentro da cota' THEN 'Dentro da cota' "
+          "WHEN 'acima da cota' THEN 'Acima da cota' ELSE 'Sem classificação' END")
+ORDEM_MOTIVO = ("CASE n.motivo WHEN 'entre tarefas' THEN 1 WHEN 'dentro da cota' THEN 2 "
+                "WHEN 'acima da cota' THEN 3 ELSE 4 END")
 DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 
 # Visualizacoes proprias do fork (ALL-FORK.md, "Visualizações próprias"): leem as colunas pelo nome.
@@ -72,7 +80,7 @@ DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 #   "cliques": {coluna: filtro} ... clicar na coluna aplica o filtro do painel (filtro cruzado)
 #   "clique_grafico": idem, para graficos nativos (o clique vale para o grafico inteiro)
 #   "sem": filtros que NAO se aplicam ao cartao (ex.: o mapa de % produtivo nao faz sentido por programa)
-# Filtros: colaborador, computador, programa, hora e periodo (o periodo da aba).
+# Filtros: setor, colaborador, computador, programa, hora e periodo (o periodo da aba).
 CARDS = [
     {"name": "Colaboradores monitorados", "display": "custom:all-indicador", "size": (6, 3), "use": "n",
      "sql": ('SELECT count(DISTINCT n.colaborador) AS "Colaboradores", '
@@ -144,6 +152,21 @@ CARDS = [
              "graph.x_axis.title_text": "", "graph.y_axis.title_text": "Horas",
              "series_settings": {"Produtivo": {"color": GREEN}, "Neutro": {"color": GRAY},
                                  "Fora do trabalho": {"color": ORANGE}}}},
+    {"name": "Comunicação", "display": "bar", "size": (24, 6), "use": "n",
+     "clique_grafico": {"Colaborador": "colaborador"},
+     "description": ("Minutos por dia em programas e sites de comunicação (WhatsApp, Teams...), por colaborador. "
+                     "Entre tarefas e dentro da cota contam como produtivo; acima da cota conta como fora do trabalho. "
+                     "Clique numa barra para ver só aquele colaborador."),
+     "sql": ('SELECT n.colaborador AS "Colaborador", ' + MOTIVO + ' AS "Motivo", '
+             'round(sum(n.seg_ativo) / 60.0 / max(d.dias))::int AS "Minutos por dia" '
+             "FROM n JOIN (SELECT colaborador, count(DISTINCT dia) AS dias FROM n GROUP BY 1) d "
+             "ON d.colaborador = n.colaborador "
+             "WHERE n.comunicacao GROUP BY 1, 2, " + ORDEM_MOTIVO + " ORDER BY 1, " + ORDEM_MOTIVO),
+     "viz": {"graph.dimensions": ["Colaborador", "Motivo"], "graph.metrics": ["Minutos por dia"],
+             "stackable.stack_type": "stacked", "graph.x_axis.title_text": "",
+             "graph.y_axis.title_text": "Minutos por dia",
+             "series_settings": {"Entre tarefas": {"color": GREEN}, "Dentro da cota": {"color": YELLOW},
+                                 "Acima da cota": {"color": ORANGE}, "Sem classificação": {"color": GRAY}}}},
 
     {"name": "Resumo do dia", "display": "custom:all-indicador", "size": (24, 3), "use": "n",
      "description": "Escolha um colaborador no filtro Colaborador (ou clique no cartão dele na aba Visão geral).",
@@ -176,7 +199,7 @@ CARDS = [
      "sql": ('SELECT url AS "Tela", capturado_em AS "Quando", colaborador AS "Colaborador", '
              'programa AS "Programa ou site" FROM bi.prints '
              "WHERE cliente = '__ALL_WATCHER__' AND {{periodo}} "
-             "[[AND colaborador = {{colaborador}}]] [[AND dispositivo = {{computador}}]] "
+             "[[AND setor = {{setor}}]] [[AND colaborador = {{colaborador}}]] [[AND dispositivo = {{computador}}]] "
              "[[AND programa = {{programa}}]] [[AND extract(hour FROM capturado_em)::int = {{hora}}]] "
              "ORDER BY capturado_em DESC LIMIT 24"),
      "viz": {}},
@@ -215,7 +238,8 @@ TABS = [
                "(navegador, mensagens) e **Fora do trabalho** são redes sociais, vídeos e jogos. O tempo em que o "
                "computador ficou parado não conta. Clique no cartão de um colaborador para ver só ele."),
      "cards": ["Colaboradores monitorados", "Tempo trabalhando por dia", "Tempo em programas produtivos",
-               "Tempo fora do trabalho", "Como o tempo foi usado", "Colaboradores", "Pontos de atenção", "Dia a dia"]},
+               "Tempo fora do trabalho", "Como o tempo foi usado", "Colaboradores", "Pontos de atenção", "Dia a dia",
+               "Comunicação"]},
     {"sub": "Dia do colaborador", "periodo": "geral",
      "texto": ("**Um colaborador, um dia.** Escolha o colaborador (e o período) nos filtros acima. Abaixo ficam o resumo, "
                "as horas em que o computador foi usado, os programas e sites mais usados e as telas capturadas."),
@@ -255,11 +279,12 @@ def full_sql(c):
 
 CLIENTE_PADRAO = None  # definido em main(): cliente padrao do filtro do painel
 
-NOMES_FILTRO = {"all_cliente": "Cliente", "colaborador": "Colaborador", "computador": "Computador",
+NOMES_FILTRO = {"all_cliente": "Cliente", "setor": "Setor", "colaborador": "Colaborador", "computador": "Computador",
                 "programa": "Programa ou site", "hora": "Hora"}
 
 # Filtros do painel ligados por variavel SQL. "lista": coluna de bi.atividade que alimenta a lista de valores.
 FILTROS = [
+    {"var": "setor", "id": "all_w_setor", "slug": "setor", "lista": "setor"},
     {"var": "colaborador", "id": "all_colaborador", "slug": "colaborador", "lista": "colaborador"},
     {"var": "computador", "id": "all_w_computador", "slug": "computador", "lista": "dispositivo"},
     {"var": "programa", "id": "all_w_programa", "slug": "programa", "lista": "programa"},
@@ -268,7 +293,7 @@ FILTROS = [
 
 # Cartao de texto de cada sub-aba que mostra os filtros aplicados por clique e como limpar.
 # [[...]] so aparece quando o filtro tem valor (variaveis de texto do Metabase).
-TEXTO_FILTROS = ("[[Colaborador: **{{colaborador}}** · ]][[Computador: **{{computador}}** · ]]"
+TEXTO_FILTROS = ("[[Setor: **{{setor}}** · ]][[Colaborador: **{{colaborador}}** · ]][[Computador: **{{computador}}** · ]]"
                  "[[Programa ou site: **{{programa}}** · ]][[Hora: **{{hora}}h** · ]]"
                  "**Filtre com um clique:** clique num colaborador, computador, programa, hora ou dia para "
                  "filtrar a página. Para desfazer, clique no **×** do filtro na barra acima.")
@@ -363,7 +388,7 @@ def main():
         print("\nNada foi criado. Rode com --aplicar.")
         return
 
-    # filtros Colaborador, Computador e Programa (listas alimentadas por perguntas) e Hora (número)
+    # filtros Setor, Colaborador, Computador e Programa (listas alimentadas por perguntas) e Hora (número)
     cliente = param["cliente"]
     itens = api.call("GET", f"/api/collection/{coll}/items?models=card")["data"]
     filtros = {}
@@ -395,7 +420,7 @@ def main():
                  "sectionId": "date", "default": v["default"]} for v in PERIODOS.values()]
     meus = {f["slug"] for f in FILTROS} | {v["slug"] for v in PERIODOS.values()}
     outros = [p for p in dash["parameters"] if p["slug"] not in meus]
-    params = outros + [filtros["colaborador"]] + periodos + [filtros[v] for v in ("computador", "programa", "hora")]
+    params = outros + [filtros["setor"], filtros["colaborador"]] + periodos + [filtros[v] for v in ("computador", "programa", "hora")]
 
     # abas: remove as antigas de monitoramento (e suas perguntas) e cria as tres sub-abas
     antigas = [t for t in dash["tabs"] if re.search(r"monitora", t["name"], re.I)]
@@ -424,7 +449,7 @@ def main():
         new.append({
             "id": next_id[0], "card_id": None, "dashboard_tab_id": tab_id, "row": 3, "col": 0, "size_x": 24, "size_y": 1,
             "parameter_mappings": [{"parameter_id": filtros[v]["id"], "card_id": None, "target": ["text-tag", v]}
-                                   for v in ("colaborador", "computador", "programa", "hora")],
+                                   for v in ("setor", "colaborador", "computador", "programa", "hora")],
             "series": [],
             "visualization_settings": {
                 "virtual_card": {"name": None, "display": "text", "visualization_settings": {},
