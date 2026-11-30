@@ -151,8 +151,10 @@ export function AllMapaDeCalor(props: VisualizationProps) {
               return (
                 <div
                   key={`c${ri}-${ci}`}
+                  onClick={(e) => clica(props, ri, 0, e)}
                   title={`${r[0]} · ${cols[ci].display_name}: ${formataNumero(n)}${sufixo}`}
                   style={{
+                    cursor: podeClicar ? "pointer" : "default",
                     height: 34,
                     borderRadius: 8,
                     background: corDaCelula(n),

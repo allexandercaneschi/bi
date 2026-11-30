@@ -9,7 +9,8 @@
  *   "Produtivo (%)", "Neutro (%)",
  *   "Fora do trabalho (%)" ............ mini barra colorida (neutro = 100 - os outros, se faltar)
  *   "Situação" ........................ etiqueta colorida (Em uso, Sem contato hoje...)
- *   "Computador" ...................... texto abaixo do nome
+ *   "Computador" ...................... texto abaixo do nome; se tiver clique configurado, clicar nele
+ *                                        usa o clique dessa coluna (ex.: filtro por computador)
  *   "Último uso" / "Último contato" ... texto no rodapé
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
@@ -95,6 +96,7 @@ export function AllPessoas(props: VisualizationProps) {
           const temBarra = prod != null || fora != null || neutro != null;
           const situacao = iSit >= 0 ? String(r[iSit] ?? "") : "";
           const podeClicar = clicavel(props, ri, iNome);
+          const pcClicavel = iPc >= 0 && clicavel(props, ri, iPc);
           return (
             <div
               key={ri}
@@ -142,7 +144,23 @@ export function AllPessoas(props: VisualizationProps) {
                     {nome}
                   </div>
                   {iPc >= 0 && r[iPc] != null && (
-                    <div style={{ fontSize: 12, color: "var(--mb-color-text-secondary)" }}>
+                    <div
+                      onClick={(e) => {
+                        if (pcClicavel) {
+                          e.stopPropagation();
+                          clica(props, ri, iPc, e);
+                        }
+                      }}
+                      title={pcClicavel ? "Clique para filtrar por este computador" : undefined}
+                      style={{
+                        fontSize: 12,
+                        color: pcClicavel
+                          ? "var(--mb-color-brand)"
+                          : "var(--mb-color-text-secondary)",
+                        cursor: pcClicavel ? "pointer" : "inherit",
+                        textDecoration: pcClicavel ? "underline dotted" : undefined,
+                      }}
+                    >
                       {String(r[iPc])}
                     </div>
                   )}

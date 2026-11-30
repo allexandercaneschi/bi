@@ -4,6 +4,9 @@
  * Colunas:
  *   1ª coluna de texto ... a frase
  *   "Nível" .............. (opcional) alerta | atencao | ok  (sem ela: "atencao")
+ *   "Computador",
+ *   "Colaborador" ......... (opcionais, não aparecem) clicar no aviso usa o clique configurado na primeira
+ *                          dessas colunas que tiver valor (ex.: filtro cruzado do painel)
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
 
@@ -14,8 +17,10 @@ import {
   SemDados,
   VERDE,
   achaColuna,
+  clica,
   dadosDe,
   definicao,
+  primeiraClicavel,
   semAcento,
 } from "./shared";
 
@@ -27,6 +32,9 @@ const DEFINICAO = definicao({
   altura: 6,
 });
 
+// Computador primeiro: um aviso de computador sem contato filtra pelo computador; os demais, pela pessoa.
+const COLUNAS_DO_CLIQUE = ["Computador", "Colaborador"];
+
 const NIVEIS: Record<string, { cor: string; simbolo: string; ordem: number }> = {
   alerta: { cor: LARANJA, simbolo: "!", ordem: 0 },
   atencao: { cor: AMARELO, simbolo: "!", ordem: 1 },
@@ -36,7 +44,8 @@ const NIVEIS: Record<string, { cor: string; simbolo: string; ordem: number }> = 
 export function AllAvisos(props: VisualizationProps) {
   const { rows, cols } = dadosDe(props);
   const iNivel = achaColuna(cols, ["Nível", "Nivel"]);
-  let iMsg = cols.findIndex((_c, i) => i !== iNivel);
+  const ocultas = new Set(COLUNAS_DO_CLIQUE.map((n) => achaColuna(cols, [n])));
+  let iMsg = cols.findIndex((_c, i) => i !== iNivel && !ocultas.has(i));
   if (iMsg < 0) {
     iMsg = 0;
   }
@@ -52,10 +61,15 @@ export function AllAvisos(props: VisualizationProps) {
   }
   return (
     <div style={{ ...ESTILO_RAIZ, display: "flex", flexDirection: "column", gap: 8 }}>
-      {itens.map((x) => (
+      {itens.map((x) => {
+        const iClique = primeiraClicavel(props, x.i, COLUNAS_DO_CLIQUE);
+        return (
         <div
           key={x.i}
+          onClick={(e) => iClique >= 0 && clica(props, x.i, iClique, e)}
+          title={iClique >= 0 ? "Clique para filtrar a página" : undefined}
           style={{
+            cursor: iClique >= 0 ? "pointer" : "default",
             display: "flex",
             gap: 10,
             alignItems: "flex-start",
@@ -84,7 +98,8 @@ export function AllAvisos(props: VisualizationProps) {
           </span>
           <span style={{ lineHeight: 1.4 }}>{x.texto}</span>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

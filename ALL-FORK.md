@@ -152,12 +152,25 @@ amarelo = atenção. Funcionam no tema claro e escuro.
 | ALL · Mapa de calor (`custom:all-mapa-de-calor`) | 1ª coluna = linha (ex.: colaborador), colunas numéricas = quadrados, colunas de texto = extras à direita. Ajustes "Verde a partir de" (60), "Amarelo abaixo de" (40), "Sufixo" (%). |
 | ALL · Linha do tempo do dia (`custom:all-linha-do-tempo`) | `Hora` (número ou "08h"), `Tipo` (opcional), `Horas`. |
 | ALL · Cartões de pessoas (`custom:all-pessoas`) | 1ª coluna ou `Colaborador`; opcionais `Tempo`/`Tempo por dia`, `Dias de uso`, `Produtivo (%)`, `Neutro (%)`, `Fora do trabalho (%)`, `Situação`, `Computador`, `Último uso`/`Último contato`. |
-| ALL · Lista de avisos (`custom:all-avisos`) | 1ª coluna de texto = frase; opcional `Nível` (alerta/atencao/ok). |
+| ALL · Lista de avisos (`custom:all-avisos`) | 1ª coluna de texto = frase; opcionais `Nível` (alerta/atencao/ok), `Computador` e `Colaborador` (só para o clique). |
 | ALL · Ranking de barras (`custom:all-ranking`) | 1ª coluna = rótulo, 1ª numérica = barra, opcionais `Tipo` (cor) e `Tempo` (texto à direita). |
 | ALL · Galeria de telas (`custom:all-galeria`) | `Tela`/`URL`/`Imagem` = endereço da imagem; opcionais `Quando`, `Colaborador`, `Programa ou site`. |
 
-Clique: nos cartões de pessoas, no nome do mapa de calor, no ranking e na barra de proporção o clique usa o
-comportamento configurado na **1ª coluna** da pergunta (no painel: "Ao clicar" > filtro cruzado, link etc.).
+Clique: as visualizações usam o comportamento configurado no painel para a coluna clicada ("Ao clicar" >
+"Atualizar filtro do painel", link etc.). Sem clique configurado, nada acontece; valor vazio nunca dispara.
+
+| Visualização | Onde clicar → coluna usada |
+|---|---|
+| Cartões de pessoas | cartão → 1ª coluna (`Colaborador`); nome do computador → `Computador` |
+| Mapa de calor | nome ou quadrado → 1ª coluna |
+| Ranking de barras, Barra de proporção | item → 1ª coluna |
+| Linha do tempo do dia | coluna de uma hora → `Hora` |
+| Lista de avisos | aviso → `Computador` ou, sem ele, `Colaborador` (colunas que não aparecem na tela) |
+
+O painel modelo de monitoramento (`bin/all-watcher-painel.py`) já liga esses cliques aos filtros Colaborador,
+Computador, Programa ou site, Hora e Período (barra do gráfico "Dia a dia") e mostra, em cada sub-aba, uma
+linha com os filtros aplicados e como limpar.
+
 Para criar uma nova: copie um arquivo de `AllViz/`, troque o identificador e adicione em `AllViz/index.ts`.
 
 ## Filtragem por cliente (um painel para todos os clientes)

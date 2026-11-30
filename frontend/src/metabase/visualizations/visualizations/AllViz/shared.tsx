@@ -194,7 +194,8 @@ export function clicavel(
   }
   const { rows, cols } = series[0].data;
   const row = rows[rowIndex];
-  if (!row || colIndex < 0) {
+  // Sem valor não há o que filtrar (e o filtro cruzado com valor vazio só limparia o filtro).
+  if (!row || colIndex < 0 || row[colIndex] == null || row[colIndex] === "") {
     return false;
   }
   return Boolean(
@@ -204,6 +205,25 @@ export function clicavel(
       settings,
     } as any),
   );
+}
+
+/**
+ * Índice da primeira coluna da lista (pelo nome) que tem clique configurado nesta linha; -1 se nenhuma.
+ * Serve para itens que representam mais de uma coisa (ex.: um aviso sobre um colaborador e um computador).
+ */
+export function primeiraClicavel(
+  props: VisualizationProps,
+  rowIndex: number,
+  nomes: string[],
+): number {
+  const { cols } = props.series[0].data;
+  for (const nome of nomes) {
+    const i = achaColuna(cols, [nome]);
+    if (i >= 0 && clicavel(props, rowIndex, i)) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 /** Dispara o clique do Metabase (filtro cruzado, link etc.) para a célula (linha, coluna) dada. */

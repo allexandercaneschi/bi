@@ -6,6 +6,7 @@
  *   "Tipo" ....... (opcional) Produtivo | Neutro | Fora do trabalho | Parado | outro (vira cor da paleta)
  *   "Horas" ...... quanto tempo naquela hora (ou a 1ª coluna numérica que não seja a hora)
  * As horas vazias entre a primeira e a última aparecem como espaço (ex.: almoço).
+ * Clicar numa hora usa o clique configurado na coluna "Hora" (ex.: filtro de hora do painel).
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
 
@@ -14,6 +15,8 @@ import {
   ESTILO_RAIZ,
   SemDados,
   achaColuna,
+  clica,
+  clicavel,
   colunaNumerica,
   corDe,
   dadosDe,
@@ -48,12 +51,14 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
     iValor = cols.findIndex((_c, i) => i !== iHora && colunaNumerica(cols, rows, i));
   }
   const pontos = rows
-    .map((r) => ({
+    .map((r, ri) => ({
+      ri,
       hora: horaDe(r[iHora]),
       tipo: iTipo >= 0 ? String(r[iTipo] ?? "") : "Uso",
       valor: Math.max(0, Number(r[iValor]) || 0),
     }))
     .filter((p) => p.hora != null && p.valor > 0) as {
+    ri: number;
     hora: number;
     tipo: string;
     valor: number;
@@ -74,7 +79,12 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
     horas.push(h);
   }
   const porHora = new Map<number, Map<string, number>>();
+  // Uma linha do resultado por hora, para o clique (filtro pela hora).
+  const linhaDaHora = new Map<number, number>();
   for (const p of pontos) {
+    if (!linhaDaHora.has(p.hora)) {
+      linhaDaHora.set(p.hora, p.ri);
+    }
     const m = porHora.get(p.hora) ?? new Map<string, number>();
     m.set(p.tipo, (m.get(p.tipo) ?? 0) + p.valor);
     porHora.set(p.hora, m);
@@ -114,11 +124,20 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
             .filter((t) => (m?.get(t) ?? 0) > 0)
             .map((t) => `${t}: ${formataNumero(m?.get(t))} ${unidade}`)
             .join("\n");
+          const ri = linhaDaHora.get(h);
+          const podeClicar = ri != null && clicavel(props, ri, iHora);
           return (
             <div
               key={h}
-              title={total ? `${String(h).padStart(2, "0")}h\n${detalhe}` : `${String(h).padStart(2, "0")}h: sem uso`}
+              onClick={(e) => ri != null && clica(props, ri, iHora, e)}
+              title={
+                (total
+                  ? `${String(h).padStart(2, "0")}h\n${detalhe}`
+                  : `${String(h).padStart(2, "0")}h: sem uso`) +
+                (podeClicar ? "\nClique para filtrar por esta hora" : "")
+              }
               style={{
+                cursor: podeClicar ? "pointer" : "default",
                 height: "100%",
                 display: "flex",
                 flexDirection: "column-reverse",
