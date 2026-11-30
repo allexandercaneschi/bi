@@ -146,7 +146,8 @@ CARDS = [
 
     {"name": "Dia a dia", "display": "bar", "size": (24, 6), "use": "n", "clique_grafico": {"Dia": "periodo"},
      "description": "Horas trabalhadas em cada dia, separadas por tipo de uso. Clique numa barra para ver só aquele dia.",
-     "sql": ("SELECT n.dia AS \"Dia\", " + TIPO + ' AS "Tipo", round(sum(n.seg_ativo) / 3600.0, 1) AS "Horas" '
+     # Dia como texto AAAA-MM-DD: com data pura o clique mandaria "2026-11-23T00:00:00" e o filtro mostraria "00:00".
+     "sql": ("SELECT to_char(n.dia, 'YYYY-MM-DD') AS \"Dia\", " + TIPO + ' AS "Tipo", round(sum(n.seg_ativo) / 3600.0, 1) AS "Horas" '
              "FROM n WHERE n.categoria <> 'parado' GROUP BY 1, 2 ORDER BY 1"),
      "viz": {"graph.dimensions": ["Dia", "Tipo"], "graph.metrics": ["Horas"], "stackable.stack_type": "stacked",
              "graph.x_axis.title_text": "", "graph.y_axis.title_text": "Horas",
@@ -295,8 +296,8 @@ FILTROS = [
 # [[...]] so aparece quando o filtro tem valor (variaveis de texto do Metabase).
 TEXTO_FILTROS = ("[[Setor: **{{setor}}** · ]][[Colaborador: **{{colaborador}}** · ]][[Computador: **{{computador}}** · ]]"
                  "[[Programa ou site: **{{programa}}** · ]][[Hora: **{{hora}}h** · ]]"
-                 "**Filtre com um clique:** clique num colaborador, computador, programa, hora ou dia para "
-                 "filtrar a página. Para desfazer, clique no **×** do filtro na barra acima.")
+                 "**Filtre com um clique:** clique num colaborador, computador, programa, hora ou dia. "
+                 "Para desfazer, clique no **×** do filtro, lá em cima.")
 
 
 def tags_for(sql, dia_field=None):
@@ -447,7 +448,7 @@ def main():
         # linha dos filtros aplicados por clique (variaveis de texto ligadas aos filtros do painel)
         next_id[0] -= 1
         new.append({
-            "id": next_id[0], "card_id": None, "dashboard_tab_id": tab_id, "row": 3, "col": 0, "size_x": 24, "size_y": 1,
+            "id": next_id[0], "card_id": None, "dashboard_tab_id": tab_id, "row": 3, "col": 0, "size_x": 24, "size_y": 2,
             "parameter_mappings": [{"parameter_id": filtros[v]["id"], "card_id": None, "target": ["text-tag", v]}
                                    for v in ("setor", "colaborador", "computador", "programa", "hora")],
             "series": [],
@@ -455,7 +456,7 @@ def main():
                 "virtual_card": {"name": None, "display": "text", "visualization_settings": {},
                                  "dataset_query": {}, "archived": False},
                 "text": TEXTO_FILTROS}})
-        col, row, line_h = 0, 4, 0
+        col, row, line_h = 0, 5, 0
         for nome in tab["cards"]:
             c = _POR_NOME[nome]
             w, h = c["size"]
