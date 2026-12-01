@@ -1,5 +1,6 @@
 (ns metabase.parameters.dashboard
   (:require
+   [clojure.string :as str]
    [medley.core :as m]
    [metabase.api.common :as api]
    [metabase.lib.core :as lib]
@@ -134,11 +135,17 @@
                         (not= (:slug p) all-client-scope/client-parameter-slug))
              :let  [target (tag-target p)]
              :when target]
-         ;; filtro de campo (:dimension) exige lista de valores; na URL um valor único chega solto
-         {:id     (str pid)
-          :type   (keyword (:type p))
-          :value  (if (and (= :dimension (first target)) (not (sequential? value))) [value] value)
-          :target target})))
+         ;; filtro de campo (:dimension) de texto/número exige lista de valores; na URL um valor único chega
+         ;; solto. Filtro de data (ex.: "past30days") continua texto.
+         (let [ptype (keyword (:type p))]
+           {:id     (str pid)
+            :type   ptype
+            :value  (if (and (= :dimension (first target))
+                             (not (sequential? value))
+                             (not (str/starts-with? (u/qualified-name ptype) "date")))
+                      [value]
+                      value)
+            :target target}))))
 
 (mu/defn param-values
   "Fetch values for a parameter.

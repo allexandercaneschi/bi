@@ -2,6 +2,7 @@
   (:require
    [clojure.test :refer :all]
    [metabase.api.common :as api]
+   [metabase.parameters.dashboard :as params.dashboard]
    [metabase.query-processor.middleware.all-client-scope :as all-client-scope]))
 
 (def ^:private config
@@ -149,3 +150,28 @@
         (is (= [(constraint "colaborador" ["bia"])] (get-in r [:stages 0 :parameters])))))
     (testing "sem filtros encadeados nada muda nos parâmetros"
       (is (empty? (get-in (scope! q :user-id 5 :client-group 12) [:stages 0 :parameters]))))))
+
+(defn- dash-param [id slug type target]
+  {:id id :slug slug :type type :mappings [{:target target}]})
+
+(deftest list-constraints-from-dashboard-test
+  (let [dash {:resolved-params
+              {"p-colab" (dash-param "p-colab" "colaborador" :string/= [:variable [:template-tag "colaborador"]])
+               "p-comp"  (dash-param "p-comp" "computador" :string/= [:variable [:template-tag "computador"]])
+               "p-sub"   (dash-param "p-sub" "subcategoria" :string/= [:dimension [:template-tag "subcategoria"]])
+               "p-per"   (dash-param "p-per" "periodo" :date/all-options [:dimension [:template-tag "periodo"]])
+               "p-cli"   (dash-param "p-cli" "cliente" :category [:variable [:template-tag "all_cliente"]])}}
+        by-id (fn [cs] (into {} (map (juxt :id identity)) cs))
+        r     (by-id (#'params.dashboard/list-constraints
+                      dash "p-colab"
+                      {"p-colab" "ana" "p-comp" "PC-1" "p-sub" "ERP" "p-per" "past30days" "p-cli" "Outro"}))]
+    (testing "o próprio filtro e o Cliente ficam de fora"
+      (is (= #{"p-comp" "p-sub" "p-per"} (set (keys r)))))
+    (testing "variável de texto recebe o valor como veio"
+      (is (= "PC-1" (:value (r "p-comp")))))
+    (testing "filtro de campo de texto recebe lista; filtro de data continua texto"
+      (is (= ["ERP"] (:value (r "p-sub"))))
+      (is (= "past30days" (:value (r "p-per")))))
+    (testing "valor que já é lista não é embrulhado de novo"
+      (is (= ["ERP" "CRM"]
+             (:value ((by-id (#'params.dashboard/list-constraints dash "p-colab" {"p-sub" ["ERP" "CRM"]})) "p-sub")))))))
