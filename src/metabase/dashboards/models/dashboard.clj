@@ -119,7 +119,10 @@
      ;; we don't support linked filters for parameters with :values_source_type of anything except nil,
      ;; but it was previously possible to set :values_source_type to "static-list" or "card" and still
      ;; have linked filters. (metabase#33892)
-     (some? (:values_source_type p))
+     ;; ALL Tecnologias: listas vindas de pergunta (:card) mantêm os filtros ligados — o fork os repassa às
+     ;; variáveis SQL da pergunta da lista (filtros encadeados, ver `all-client-scope/*list-constraints*`).
+     (and (some? (:values_source_type p))
+          (not= (keyword (:values_source_type p)) :card))
      (= (:values_query_type p) :none))
     ;; linked filters don't do anything when parameters have values_query_type="none" (aka "Input box"),
     ;; but it was previously possible to set :values_query_type to "none" and still have linked filters.

@@ -33,7 +33,7 @@ jobs:
         run: |
           set -o pipefail
           STATUS=0
-          ./bin/test-agent :only '[metabase.query-processor.middleware.all-client-scope-test metabase.sso.integrations.all-oidc-test]' 2>&1 | tee /tmp/test.log || STATUS=$?
+          ./bin/test-agent :only '[metabase.query-processor.middleware.all-client-scope-test metabase.sso.integrations.all-oidc-test metabase.dashboards.models.dashboard-test]' 2>&1 | tee /tmp/test.log || STATUS=$?
           RESUMO=$(grep -E "Ran [0-9]+ tests|failures|errors|FAIL|ERROR" /tmp/test.log | tail -8 | tr '\n' ' ')
           echo "::notice title=Testes backend::$RESUMO"
           if [ "$STATUS" != "0" ]; then
@@ -42,7 +42,7 @@ jobs:
           exit $STATUS
       - name: Carregar namespaces alterados
         run: |
-          clojure -M:dev -e "(require 'metabase.query-processor.preprocess 'metabase.users-rest.api 'metabase.appearance.core 'metabase.server.auth-wrapper 'metabase.sso.init) (println :ok)"
+          clojure -M:dev -e "(require 'metabase.query-processor.preprocess 'metabase.users-rest.api 'metabase.appearance.core 'metabase.server.auth-wrapper 'metabase.sso.init 'metabase.parameters.dashboard 'metabase.dashboards.models.dashboard) (println :ok)"
 
   frontend:
     runs-on: ubuntu-latest

@@ -42,9 +42,10 @@
    :slug "category_name"})
 
 (deftest ^:parallel migrate-parameters-with-linked-filters-and-values-source-type-test
-  (testing "test that a Dashboard's :parameters filterParameters are cleared if the :values_source_type is not nil"
+  (testing "test that a Dashboard's :parameters filterParameters are cleared if the :values_source_type is static-list
+           (ALL Tecnologias: listas vindas de pergunta mantêm os filtros ligados — filtros encadeados)"
     (doseq [[values_source_type
-             keep-filtering-parameters?] {:card        false
+             keep-filtering-parameters?] {:card        true
                                           :static-list false
                                           nil          true}]
       (testing (format "\nvalues_source_type=%s" values_source_type)

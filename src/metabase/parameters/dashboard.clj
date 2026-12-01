@@ -134,7 +134,11 @@
                         (not= (:slug p) all-client-scope/client-parameter-slug))
              :let  [target (tag-target p)]
              :when target]
-         {:id (str pid) :type (keyword (:type p)) :value value :target target})))
+         ;; filtro de campo (:dimension) exige lista de valores; na URL um valor único chega solto
+         {:id     (str pid)
+          :type   (keyword (:type p))
+          :value  (if (and (= :dimension (first target)) (not (sequential? value))) [value] value)
+          :target target})))
 
 (mu/defn param-values
   "Fetch values for a parameter.

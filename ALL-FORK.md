@@ -250,6 +250,13 @@ marcadores `__ALL_*__`, então cada cliente só vê os próprios valores) ou cal
 As listas da equipe seguem o cliente escolhido no filtro Cliente (filtros ligados). `bin/all-testa-filtros.py`
 roda todas as perguntas sem filtro, com datas e com o primeiro valor de cada lista.
 
+**Filtros encadeados** (listas vindas de pergunta): no Metabase original, filtro com lista "de outra pergunta" não
+tem filtros ligados (o campo `filteringParameters` é apagado ao ler o painel, metabase#33892). No fork ele é mantido
+para `values_source_type = card` e, ao montar a lista, os outros filtros ligados (menos o Cliente, que segue a regra
+acima) viram parâmetros da pergunta da lista quando ela tem uma variável SQL com o mesmo nome do alvo do filtro nos
+cartões (`metabase.parameters.dashboard/list-constraints` → `all-client-scope/*list-constraints*`). Ex.: no
+Monitoramento de atividade, escolher um colaborador reduz Computador, Programa e Subcategoria aos dele.
+
 ### Publicar o painel do teste na produção
 O painel é montado e testado no Metabase_Teste e depois publicado com `bin/all-publicar-painel.py`. O script
 copia o painel, as perguntas e as listas, trocando os ids. Rodando de novo, atualiza no lugar (perguntas e abas
