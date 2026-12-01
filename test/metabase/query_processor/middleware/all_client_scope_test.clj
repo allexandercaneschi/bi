@@ -121,3 +121,31 @@
                           :tags [(assoc client-tag :default "Grupo Tecmar")])]
       (binding [all-client-scope/*staff-selected-client* ["Outro"]]
         (is (= "SELECT 40 /*  */" (sql-of (scope! q :user-id 1))))))))
+
+(def ^:private colaborador-tag
+  {:name "colaborador" :display-name "Colaborador" :type :text :id "tag-2"})
+
+(defn- constraint [tag value]
+  {:id (str "p-" tag) :type :string/= :value value :target [:variable [:template-tag tag]]})
+
+(deftest list-constraints-test
+  (let [q (native-query "SELECT DISTINCT d FROM t WHERE c IN (__ALL_ERP__) [[AND colaborador = {{colaborador}}]] /* {{all_cliente}} */"
+                        :tags [client-tag colaborador-tag])]
+    (testing "lista recebe os outros filtros ligados que tem como variável; os que ela não tem ficam de fora"
+      (let [r (binding [all-client-scope/*list-constraints* [(constraint "colaborador" ["ana"])
+                                                             (constraint "programa" ["Excel"])]]
+                (scope! q :user-id 5 :client-group 12))]
+        (is (= [(constraint "colaborador" ["ana"])] (get-in r [:stages 0 :parameters])))
+        (is (= "SELECT DISTINCT d FROM t WHERE c IN (6,7,23) [[AND colaborador = {{colaborador}}]] /*  */" (sql-of r)))))
+    (testing "o Cliente nunca vem dos filtros encadeados: cliente continua preso ao próprio grupo"
+      (let [r (binding [all-client-scope/*list-constraints* [(constraint "all_cliente" ["Outro"])]]
+                (scope! q :user-id 5 :client-group 12))]
+        (is (empty? (get-in r [:stages 0 :parameters])))
+        (is (re-find #"IN \(6,7,23\)" (sql-of r)))))
+    (testing "valor já enviado para a variável não é trocado"
+      (let [q2 (assoc-in q [:stages 0 :parameters] [(constraint "colaborador" ["bia"])])
+            r  (binding [all-client-scope/*list-constraints* [(constraint "colaborador" ["ana"])]]
+                 (scope! q2 :user-id 5 :client-group 12))]
+        (is (= [(constraint "colaborador" ["bia"])] (get-in r [:stages 0 :parameters])))))
+    (testing "sem filtros encadeados nada muda nos parâmetros"
+      (is (empty? (get-in (scope! q :user-id 5 :client-group 12) [:stages 0 :parameters]))))))

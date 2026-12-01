@@ -3,6 +3,7 @@
    [medley.core :as m]
    [metabase.api.common :as api]
    [metabase.lib.core :as lib]
+   [metabase.lib.schema.parameter :as lib.schema.parameter]
    [metabase.parameters.chain-filter :as chain-filter]
    [metabase.parameters.custom-values :as custom-values]
    [metabase.parameters.params :as params]
@@ -110,6 +111,31 @@
              (api/throw-403 e)
              (throw e))))))))
 
+(defn- tag-target
+  "ALL Tecnologias: alvo `[:variable|:dimension [:template-tag nome]]` de um dos cartões a que o filtro está ligado."
+  [param]
+  (some (fn [{:keys [target]}]
+          (let [t (try (lib/normalize ::lib.schema.parameter/target target)
+                       (catch Throwable _ nil))]
+            (when (and (sequential? t)
+                       (#{:variable :dimension} (first t))
+                       (try (lib/parameter-target-template-tag-name t) (catch Throwable _ nil)))
+              t)))
+        (:mappings param)))
+
+(defn- list-constraints
+  "ALL Tecnologias: filtros encadeados para listas carregadas a partir de uma pergunta. Os outros filtros ligados
+  (menos o próprio e o Cliente) viram parâmetros com o alvo da variável SQL a que cada filtro está ligado nos cartões
+  do painel; o middleware `all-client-scope` os passa à pergunta da lista quando ela tem uma variável com o mesmo nome."
+  [dashboard param-key constraint-param-key->value]
+  (vec (for [[pid value] constraint-param-key->value
+             :let  [p (get-in dashboard [:resolved-params (str pid)])]
+             :when (and p (some? value) (not= (str pid) param-key)
+                        (not= (:slug p) all-client-scope/client-parameter-slug))
+             :let  [target (tag-target p)]
+             :when target]
+         {:id (str pid) :type (keyword (:type p)) :value value :target target})))
+
 (mu/defn param-values
   "Fetch values for a parameter.
 
@@ -131,12 +157,16 @@
                        {:resolved-params (keys (:resolved-params dashboard))
                         :status-code     400})))
      ;; ALL Tecnologias: listas dos filtros (perguntas com marcadores __ALL_*__) seguem o cliente escolhido
-     ;; no filtro "Cliente" do painel, quando ele vem como filtro ligado (linked filter).
+     ;; no filtro "Cliente" do painel, quando ele vem como filtro ligado (linked filter), e os outros filtros
+     ;; ligados (filtros encadeados: ex. Computador mostra só os do Colaborador escolhido).
      (binding [all-client-scope/*staff-selected-client*
                (some (fn [[pid p]]
                        (when (= (:slug p) all-client-scope/client-parameter-slug)
                          (get constraint-param-key->value (str pid))))
-                     (:resolved-params dashboard))]
+                     (:resolved-params dashboard))
+               all-client-scope/*list-constraints*
+               (when (= :card (keyword (:values_source_type param)))
+                 (list-constraints dashboard param-key constraint-param-key->value))]
        (custom-values/parameter->values
         param
         query

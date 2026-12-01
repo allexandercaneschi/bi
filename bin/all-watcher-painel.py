@@ -315,19 +315,39 @@ CLIENTE_PADRAO = None  # definido em main(): cliente padrao do filtro do painel
 NOMES_FILTRO = {"all_cliente": "Cliente", "setor": "Setor", "colaborador": "Colaborador", "computador": "Computador",
                 "programa": "Programa ou site", "subcategoria": "Subcategoria", "hora": "Hora"}
 
-# Filtros do painel ligados por variavel SQL. "lista": coluna de bi.atividade que alimenta a lista de valores
-# ("sql": consulta propria da lista). "campo": filtro de campo (varios valores), nao variavel de texto.
+# Filtros do painel ligados por variavel SQL. "lista": coluna de bi.atividade que alimenta a lista de valores.
+# "campo": filtro de campo (varios valores), nao variavel de texto.
 FILTROS = [
     {"var": "setor", "id": "all_w_setor", "slug": "setor", "lista": "setor"},
     {"var": "colaborador", "id": "all_colaborador", "slug": "colaborador", "lista": "colaborador"},
     {"var": "computador", "id": "all_w_computador", "slug": "computador", "lista": "dispositivo"},
     {"var": "programa", "id": "all_w_programa", "slug": "programa", "lista": "programa"},
-    # Subcategorias (cadastro geral do ALL Watcher, bi.subcategorias): so as que o cliente usou.
-    {"var": "subcategoria", "id": "all_w_subcategoria", "slug": "subcategoria", "lista": "subcategoria", "campo": True,
-     "sql": ('SELECT s.nome AS "Subcategoria" FROM bi.subcategorias s WHERE EXISTS (SELECT 1 FROM bi.atividade a '
-             "WHERE a.cliente = '__ALL_WATCHER__' AND a.subcategoria = s.nome) ORDER BY 1")},
+    {"var": "subcategoria", "id": "all_w_subcategoria", "slug": "subcategoria", "lista": "subcategoria", "campo": True},
     {"var": "hora", "id": "all_w_hora", "slug": "hora", "lista": None},
 ]
+
+# Filtros encadeados: a pergunta de cada lista recebe os OUTROS filtros (e o Periodo da Visao geral), entao escolher
+# um colaborador reduz Computador, Programa e Subcategoria aos dele. O fork repassa os filtros ligados
+# ("filteringParameters") para as variaveis de mesmo nome da pergunta da lista (all_client_scope/*list-constraints*).
+RESTRICOES = {"setor": "[[AND setor = {{setor}}]]", "colaborador": "[[AND colaborador = {{colaborador}}]]",
+              "computador": "[[AND dispositivo = {{computador}}]]", "programa": "[[AND programa = {{programa}}]]",
+              "hora": "[[AND hora = {{hora}}]]", "subcategoria": "AND {{subcategoria}}"}
+
+
+def lista_sql(f):
+    """SQL da lista do filtro f, restrita ao cliente, ao periodo e aos outros filtros. bi.atividade sem apelido:
+    os filtros de campo (periodo, subcategoria) viram "bi"."atividade"."coluna"."""
+    nome = NOMES_FILTRO[f["var"]]
+    cond = ("cliente = '__ALL_WATCHER__' AND {{periodo}} "
+            + " ".join(sql for var, sql in RESTRICOES.items() if var != f["var"]))
+    if f["var"] == "subcategoria":
+        # cadastro geral do ALL Watcher (bi.subcategorias), so as que aparecem na atividade filtrada
+        sql = (f'SELECT s.nome AS "{nome}" FROM bi.subcategorias s WHERE s.nome IN '
+               f"(SELECT subcategoria FROM bi.atividade WHERE {cond}) ORDER BY 1")
+    else:
+        sql = (f"SELECT DISTINCT {f['lista']} AS \"{nome}\" FROM bi.atividade "
+               f"WHERE {f['lista']} IS NOT NULL AND {cond} ORDER BY 1")
+    return sql + "\n/* {{all_cliente}} */"
 
 # Cartao de texto de cada sub-aba que mostra os filtros aplicados por clique e como limpar.
 # [[...]] so aparece quando o filtro tem valor (variaveis de texto do Metabase).
@@ -442,21 +462,22 @@ def main():
                                  "sectionId": "number"}
             continue
         titulo = f"Lista · {nome} (watcher)"
-        lista_sql = (f.get("sql") or (f"SELECT DISTINCT a.{f['lista']} AS \"{nome}\" FROM bi.atividade a "
-                                      f"WHERE a.cliente = '__ALL_WATCHER__' AND a.{f['lista']} IS NOT NULL ORDER BY 1")
-                     ) + "\n/* {{all_cliente}} */"
+        sql = lista_sql(f)
+        tags = tags_for(sql, DIA_FIELD["atividade"])
         for item in itens:
             if item["name"].startswith(titulo):
                 api.call("PUT", f"/api/card/{item['id']}", {"archived": True})
         lista = api.call("POST", "/api/card", {
             "name": titulo, "display": "table", "collection_id": coll,
             "description": f"Fonte do filtro {nome}.", "visualization_settings": {},
-            "parameters": card_params(tags_for(lista_sql)),
+            "parameters": card_params(tags),
             "dataset_query": {"database": db["id"], "type": "native",
-                              "native": {"query": lista_sql, "template-tags": tags_for(lista_sql)}}})
+                              "native": {"query": sql, "template-tags": tags}}})
+        # ligado ao Cliente, ao Periodo da Visao geral e aos outros filtros (filtros encadeados)
+        ligados = [cliente["id"], PERIODOS["geral"]["id"]] + [g["id"] for g in FILTROS if g["var"] != f["var"]]
         filtros[f["var"]] = {"id": f["id"], "name": nome, "slug": f["slug"], "type": "string/=",
                              "sectionId": "string", "values_query_type": "list",
-                             "filteringParameters": [cliente["id"]], "values_source_type": "card",
+                             "filteringParameters": ligados, "values_source_type": "card",
                              "values_source_config": {"card_id": lista["id"],
                                                       "value_field": ["field", nome, {"base-type": "type/Text"}]}}
     periodos = [{"id": v["id"], "name": "Período", "slug": v["slug"], "type": "date/all-options",

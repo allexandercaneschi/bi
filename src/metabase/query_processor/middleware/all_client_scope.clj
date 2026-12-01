@@ -141,6 +141,32 @@
   `metabase.parameters.dashboard/param-values`. Só vale para a equipe; usuários de cliente usam o próprio grupo."
   nil)
 
+(def ^:dynamic *list-constraints*
+  "Filtros encadeados: os outros filtros do painel ligados a uma lista carregada a partir de uma pergunta, já como
+  parâmetros com o alvo da variável SQL (ex.: `{:type :string/= :value \"ana\" :target [:variable [:template-tag
+  \"colaborador\"]]}`). Ligado por `metabase.parameters.dashboard/param-values`. Cada um vira parâmetro da etapa
+  nativa que tem uma variável com o mesmo nome; o Cliente nunca vem daqui (ver [[selected-client]])."
+  nil)
+
+(defn- tag-name-of [param]
+  (try
+    (lib.parameters/parameter-target-template-tag-name (:target param))
+    (catch Throwable _ nil)))
+
+(defn- add-list-constraints
+  "Acrescenta à etapa nativa os parâmetros de [[*list-constraints*]] cujas variáveis ela tem e que ainda não recebeu."
+  [stage]
+  (if-not (and (seq *list-constraints*) (= (:lib/type stage) :mbql.stage/native))
+    stage
+    (let [tags  (into #{} (keep :name) (:template-tags stage))
+          given (into #{} (keep tag-name-of) (:parameters stage))
+          extra (filterv (fn [param]
+                           (let [n (tag-name-of param)]
+                             (and n (not= n client-tag-name) (contains? tags n) (not (contains? given n)))))
+                         *list-constraints*)]
+      (cond-> stage
+        (seq extra) (update :parameters (fnil into []) extra)))))
+
 (defn- selected-client
   "Valor escolhido pela equipe: parâmetro enviado para `all_cliente`, depois o cliente do filtro do painel
   ([[*staff-selected-client*]]) e por fim o valor padrão da variável."
@@ -229,7 +255,8 @@
           client?  (boolean client-group)
           tag-ids* (into tag-ids [client-tag-name])]
       (-> query
-          (update :stages (fn [stages] (mapv #(rewrite-stage % group-cfg client? group-id) stages)))
+          (update :stages (fn [stages] (mapv #(-> % add-list-constraints (rewrite-stage group-cfg client? group-id))
+                                             stages)))
           (cond-> (:parameters query)
             (update :parameters (fn [params] (into [] (remove #(param-targets-client-tag? tag-ids* %)) params))))))))
 
