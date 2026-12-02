@@ -4,15 +4,18 @@ ALL Tecnologias — publica o painel modelo do Metabase de teste na produção (
 
 Copia o painel, as perguntas dele e as perguntas "Lista · ..." usadas nos filtros em dropdown, trocando os ids das
 perguntas pelos ids da produção. Só usa a API do Metabase; não toca nos bancos dos sistemas (ERP, Zabbix, etc.).
-Os ids dos bancos de dados são os mesmos nos dois Metabase (o de teste é cópia da produção).
+Os ids dos bancos de dados costumam ser os mesmos nos dois Metabase (o de teste nasceu como cópia da produção), mas
+quando os dois divergem use --bancos teste=produção (ex.: --bancos 13=11,14=12); o script recusa publicar se alguma
+pergunta apontar para um banco que não existe na produção.
 
 Atualização: rodando de novo, as perguntas são casadas pelo nome dentro da pasta de destino e atualizadas no lugar;
 o painel é casado pelo nome e atualizado (as abas são casadas pelo nome, então os links continuam valendo).
 
   MB_SRC_URL=http://localhost:3002 MB_SRC_KEY=<chave do teste> \\
   MB_URL=http://localhost:3000     MB_KEY=<chave da produção> \\
-  python3 all-publicar-painel.py [--painel 20] [--grupos] [--aplicar]
+  python3 all-publicar-painel.py [--painel 20] [--bancos 13=11,14=12] [--grupos] [--aplicar]
 
+  --bancos   troca o id do banco de dados das perguntas (teste=produção, separados por vírgula)
   --grupos   também copia a configuração dos grupos de cliente (códigos e serviços) do teste para a produção
   --aplicar  sem isso, só mostra o que seria feito
 """
@@ -63,6 +66,7 @@ def remap_params(params, idmap):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--painel", type=int, default=20, help="id do painel no Metabase de teste")
+    ap.add_argument("--bancos", default="", help="troca de ids de banco, teste=produção separados por vírgula")
     ap.add_argument("--grupos", action="store_true")
     ap.add_argument("--aplicar", action="store_true")
     args = ap.parse_args()
@@ -85,6 +89,18 @@ def main():
             continue
         cards[cid] = src.call("GET", f"/api/card/{cid}")
         todo += list(source_card_ids(cards[cid].get("parameters")))
+    # bancos de dados: o id de cada pergunta tem de existir na produção (depois da troca de --bancos)
+    try:
+        dbmap = {int(a): int(b) for a, b in (p.split("=") for p in args.bancos.split(",") if p.strip())}
+    except ValueError:
+        sys.exit("--bancos deve ser no formato 13=11,14=12")
+    dbs = dst.call("GET", "/api/database")
+    dst_dbs = {d["id"]: d["name"] for d in (dbs["data"] if isinstance(dbs, dict) else dbs)}
+    faltam = sorted({dbmap.get(c["dataset_query"].get("database"), c["dataset_query"].get("database"))
+                     for c in cards.values()} - set(dst_dbs))
+    if faltam:
+        sys.exit(f"As perguntas usam bancos que não existem na produção (ids {faltam}). Cadastre o banco na produção "
+                 f"e use --bancos teste=produção. Bancos da produção: {dst_dbs}")
     names = [c["name"] for c in cards.values()]
     dup = {n for n in names if names.count(n) > 1}
     if dup:
@@ -134,6 +150,9 @@ def main():
     for cid, c in cards.items():
         body = {k: c.get(k) for k in CARD_FIELDS if k != "parameters"}
         body["collection_id"] = dcoll["id"]
+        dq = json.loads(json.dumps(body["dataset_query"]))
+        dq["database"] = dbmap.get(dq.get("database"), dq.get("database"))
+        body["dataset_query"] = dq
         if c["name"] in existing:
             idmap[cid] = existing[c["name"]]
             dst.call("PUT", f"/api/card/{idmap[cid]}", body)
