@@ -63,6 +63,65 @@ def remap_params(params, idmap):
     return out
 
 
+def _pos_id(obj):
+    """Posição do id numérico numa referência de campo: ["field", id, opções] (antigo) ou ["field", {opções}, id] (MBQL 5)."""
+    if len(obj) >= 2 and obj[0] == "field":
+        if isinstance(obj[1], int):
+            return 1
+        if len(obj) >= 3 and isinstance(obj[1], dict) and isinstance(obj[2], int):
+            return 2
+    return 0
+
+
+def field_ids(obj):
+    """ids de campo (["field", 123, ...]) usados numa pergunta, como em filtros de campo {{periodo}} do SQL."""
+    if isinstance(obj, list):
+        i = _pos_id(obj)
+        if i:
+            yield obj[i]
+        for x in obj:
+            yield from field_ids(x)
+    elif isinstance(obj, dict):
+        for x in obj.values():
+            yield from field_ids(x)
+
+
+def remap_fields(obj, fmap):
+    if isinstance(obj, list):
+        i = _pos_id(obj)
+        if i and obj[i] in fmap:
+            novo = [remap_fields(x, fmap) for x in obj]
+            novo[i] = fmap[obj[i]]
+            return novo
+        return [remap_fields(x, fmap) for x in obj]
+    if isinstance(obj, dict):
+        return {k: remap_fields(v, fmap) for k, v in obj.items()}
+    return obj
+
+
+def build_field_map(src, dst, cards, dbmap):
+    """Os ids de campo são diferentes em cada Metabase: acha o campo equivalente na produção pelo banco, tabela e nome."""
+    ids = {i for c in cards.values() for i in field_ids(c["dataset_query"])}
+    meta, fmap, faltam = {}, {}, []
+    for fid in sorted(ids):
+        f = src.call("GET", f"/api/field/{fid}")
+        t = src.call("GET", f"/api/table/{f['table_id']}")
+        dbid = dbmap.get(t["db_id"], t["db_id"])
+        if dbid not in meta:
+            meta[dbid] = dst.call("GET", f"/api/database/{dbid}/metadata")
+        alvo = next((x for x in meta[dbid]["tables"]
+                     if x["name"] == t["name"] and (x.get("schema") or "") == (t.get("schema") or "")), None)
+        campo = next((x for x in (alvo or {}).get("fields", []) if x["name"] == f["name"]), None)
+        if campo:
+            fmap[fid] = campo["id"]
+        else:
+            faltam.append(f"{t.get('schema')}.{t['name']}.{f['name']} (banco {dbid})")
+    if faltam:
+        sys.exit("Campos de filtro sem equivalente na produção (a sincronização do banco já terminou?): "
+                 + "; ".join(faltam))
+    return fmap
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--painel", type=int, default=20, help="id do painel no Metabase de teste")
@@ -101,6 +160,7 @@ def main():
     if faltam:
         sys.exit(f"As perguntas usam bancos que não existem na produção (ids {faltam}). Cadastre o banco na produção "
                  f"e use --bancos teste=produção. Bancos da produção: {dst_dbs}")
+    fmap = build_field_map(src, dst, cards, dbmap)
     names = [c["name"] for c in cards.values()]
     dup = {n for n in names if names.count(n) > 1}
     if dup:
@@ -150,9 +210,12 @@ def main():
     for cid, c in cards.items():
         body = {k: c.get(k) for k in CARD_FIELDS if k != "parameters"}
         body["collection_id"] = dcoll["id"]
+        # sem result_metadata o Metabase não usa a pergunta como fonte de lista de filtro (can-get-card-values?)
+        if c.get("result_metadata"):
+            body["result_metadata"] = c["result_metadata"]
         dq = json.loads(json.dumps(body["dataset_query"]))
         dq["database"] = dbmap.get(dq.get("database"), dq.get("database"))
-        body["dataset_query"] = dq
+        body["dataset_query"] = remap_fields(dq, fmap)
         if c["name"] in existing:
             idmap[cid] = existing[c["name"]]
             dst.call("PUT", f"/api/card/{idmap[cid]}", body)
