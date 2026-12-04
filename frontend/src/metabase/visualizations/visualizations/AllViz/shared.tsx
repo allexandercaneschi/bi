@@ -21,6 +21,7 @@ export const AMARELO = "#eda100";
 export const AZUL = "#35a8e0";
 export const ROXO = "#7b61ff";
 export const PARADO = "#5b6b82";
+export const VERMELHO = "#e5555a";
 
 /** Cores fixas dos tipos de uso: verde = produtivo, cinza = neutro, laranja = fora do trabalho. */
 const CORES_NOMEADAS: Record<string, string> = {
@@ -38,6 +39,7 @@ const CORES_NOMEADAS: Record<string, string> = {
   ok: VERDE,
   atencao: AMARELO,
   alerta: LARANJA,
+  vermelho: VERMELHO,
 };
 
 export function semAcento(texto: unknown): string {
@@ -57,6 +59,25 @@ export function corDe(nome: unknown, padrao: string = AZUL): string {
     return String(nome).trim();
   }
   return padrao;
+}
+
+/** Palavras de situação (de servidores, links, backups) e a cor de cada uma; vale a primeira regra. */
+const CONDICOES: [RegExp, string][] = [
+  [/^(indisponivel|offline|falh|erro|parado|critic|sem resposta|down)/, VERMELHO],
+  [/(aviso|atencao|manutencao|latencia|perda|atrasad)/, AMARELO],
+  [/^(disponivel|online|ok|up|rodando|ligad|sucesso|normal)/, VERDE],
+];
+
+/** Cor a partir de um nome de cor, "#hex" ou texto de situação ("Online", "Falhou", "OK com avisos"). */
+export function corDaCondicao(valor: unknown, padrao: string = PARADO): string {
+  const s = semAcento(valor);
+  if (CORES_NOMEADAS[s] && s !== "parado") {
+    return CORES_NOMEADAS[s];
+  }
+  if (/^#[0-9a-f]{3,8}$/.test(s)) {
+    return s;
+  }
+  return CONDICOES.find(([regra]) => regra.test(s))?.[1] ?? padrao;
 }
 
 /** Cor de uma situação de computador (texto vindo de bi.dispositivos.situacao). */

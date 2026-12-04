@@ -34,7 +34,9 @@ const DEFINICAO = definicao({
 
 export function AllRanking(props: VisualizationProps) {
   const { rows, cols } = dadosDe(props);
-  const iTipo = achaColuna(cols, ["Tipo", "Categoria"]);
+  // A 1ª coluna é sempre o rótulo, mesmo que se chame "Tipo" ou "Categoria".
+  const achado = achaColuna(cols.slice(1), ["Tipo", "Categoria"]);
+  const iTipo = achado >= 0 ? achado + 1 : -1;
   const iTexto = achaColuna(cols, ["Tempo", "Texto"]);
   const iValor = cols.findIndex(
     (_c, i) => i > 0 && i !== iTipo && i !== iTexto && colunaNumerica(cols, rows, i),

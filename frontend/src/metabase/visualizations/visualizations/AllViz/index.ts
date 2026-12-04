@@ -10,9 +10,11 @@ import { AllGaleria } from "./AllGaleria";
 import { AllIndicador } from "./AllIndicador";
 import { AllLinhaDoTempo } from "./AllLinhaDoTempo";
 import { AllMapaDeCalor } from "./AllMapaDeCalor";
+import { AllMedidor } from "./AllMedidor";
 import { AllPessoas } from "./AllPessoas";
 import { AllProporcao } from "./AllProporcao";
 import { AllRanking } from "./AllRanking";
+import { AllSemaforo } from "./AllSemaforo";
 
 export const ALL_VISUALIZATIONS = [
   AllIndicador,
@@ -23,6 +25,8 @@ export const ALL_VISUALIZATIONS = [
   AllAvisos,
   AllRanking,
   AllGaleria,
+  AllSemaforo,
+  AllMedidor,
 ] as unknown as Visualization[];
 
 /** Identificadores ("custom:all-...") das visualizações ALL, para quem precisa reconhecê-las. */

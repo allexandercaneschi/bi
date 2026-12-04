@@ -137,7 +137,7 @@ rodapé ou na tela "Sobre". Os avisos de copyright e os arquivos `LICENSE*` do M
 
 ## Visualizações próprias (ALL)
 
-Oito visualizações feitas no fork para painéis de cliente, pensadas para quem não é de TI. Ficam em
+Dez visualizações feitas no fork para painéis de cliente, pensadas para quem não é de TI. Ficam em
 `frontend/src/metabase/visualizations/visualizations/AllViz/` e são registradas em
 `visualizations/register.js` com o identificador `custom:all-...`. Valem para **qualquer pergunta de qualquer
 painel**: no editor da pergunta, em Visualização > "Visualizações personalizadas" (Custom visualizations).
@@ -155,6 +155,8 @@ amarelo = atenção. Funcionam no tema claro e escuro.
 | ALL · Lista de avisos (`custom:all-avisos`) | 1ª coluna de texto = frase; opcionais `Nível` (alerta/atencao/ok), `Computador` e `Colaborador` (só para o clique). |
 | ALL · Ranking de barras (`custom:all-ranking`) | 1ª coluna = rótulo, 1ª numérica = barra, opcionais `Tipo` (cor) e `Tempo` (texto à direita). |
 | ALL · Galeria de telas (`custom:all-galeria`) | `Tela`/`URL`/`Imagem` = endereço da imagem; opcionais `Quando`, `Colaborador`, `Programa ou site`. |
+| ALL · Semáforo (`custom:all-semaforo`) | 1ª coluna = item, opcionais `Cor` ou `Situação` (cor), `Valor` e `Detalhe`. Ajuste `Tamanho` (grande para TV). |
+| ALL · Medidor de uso (`custom:all-medidor`) | 1ª coluna = item, cada coluna numérica = um medidor (0 a 100), opcional `Detalhe`. Ajustes de faixa: atenção 80, alerta 90. |
 
 Clique: as visualizações usam o comportamento configurado no painel para a coluna clicada ("Ao clicar" >
 "Atualizar filtro do painel", link etc.). Sem clique configurado, nada acontece; valor vazio nunca dispara.
