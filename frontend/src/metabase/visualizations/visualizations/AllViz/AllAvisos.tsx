@@ -7,6 +7,7 @@
  *   "Computador",
  *   "Colaborador" ......... (opcionais, não aparecem) clicar no aviso usa o clique configurado na primeira
  *                          dessas colunas que tiver valor (ex.: filtro cruzado do painel)
+ * Em "Exibição": coluna da frase, quantidade de avisos, ícone, texto quando não há avisos e tamanho.
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
 
@@ -18,10 +19,19 @@ import {
   VERDE,
   achaColuna,
   clica,
+  colunaDe,
   dadosDe,
   definicao,
+  numeroDe,
+  opcaoColuna,
+  opcaoNumero,
+  opcaoSim,
+  opcaoTamanho,
+  opcaoTexto,
   primeiraClicavel,
   semAcento,
+  simDe,
+  textoDe,
 } from "./shared";
 
 const DEFINICAO = definicao({
@@ -30,6 +40,13 @@ const DEFINICAO = definicao({
   nome: "ALL · Lista de avisos",
   largura: 12,
   altura: 6,
+  settings: {
+    "all.coluna_frase": opcaoColuna("Coluna da frase"),
+    "all.maximo_itens": opcaoNumero("Máximo de avisos", undefined, "Todos"),
+    "all.icone": opcaoSim("Mostrar ícone"),
+    "all.vazio": opcaoTexto("Texto quando não há avisos", "Nada fora do normal."),
+    "all.tamanho": opcaoTamanho(),
+  },
 });
 
 // Computador primeiro: um aviso de computador sem contato filtra pelo computador; os demais, pela pessoa.
@@ -49,6 +66,10 @@ export function AllAvisos(props: VisualizationProps) {
   if (iMsg < 0) {
     iMsg = 0;
   }
+  iMsg = colunaDe(props, "all.coluna_frase", cols, iMsg);
+  const limite = numeroDe(props, "all.maximo_itens");
+  const comIcone = simDe(props, "all.icone");
+  const grande = textoDe(props, "all.tamanho", "normal") === "grande";
   const itens = rows
     .map((r, i) => {
       const chave = iNivel >= 0 ? semAcento(r[iNivel]) : "atencao";
@@ -57,11 +78,11 @@ export function AllAvisos(props: VisualizationProps) {
     .filter((x) => x.texto)
     .sort((a, b) => a.nivel.ordem - b.nivel.ordem || a.i - b.i);
   if (!itens.length) {
-    return <SemDados texto="Nada fora do normal." />;
+    return <SemDados texto={textoDe(props, "all.vazio", "Nada fora do normal.")} />;
   }
   return (
     <div style={{ ...ESTILO_RAIZ, display: "flex", flexDirection: "column", gap: 8 }}>
-      {itens.map((x) => {
+      {(limite != null && limite > 0 ? itens.slice(0, Math.floor(limite)) : itens).map((x) => {
         const iClique = primeiraClicavel(props, x.i, COLUNAS_DO_CLIQUE);
         return (
         <div
@@ -81,6 +102,7 @@ export function AllAvisos(props: VisualizationProps) {
         >
           <span
             style={{
+              display: comIcone ? "flex" : "none",
               width: 22,
               height: 22,
               borderRadius: "50%",
@@ -88,7 +110,6 @@ export function AllAvisos(props: VisualizationProps) {
               color: "#fff",
               fontWeight: 800,
               fontSize: 13,
-              display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
@@ -96,7 +117,7 @@ export function AllAvisos(props: VisualizationProps) {
           >
             {x.nivel.simbolo}
           </span>
-          <span style={{ lineHeight: 1.4 }}>{x.texto}</span>
+          <span style={{ lineHeight: 1.4, fontSize: grande ? 18 : undefined }}>{x.texto}</span>
         </div>
         );
       })}

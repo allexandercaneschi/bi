@@ -6,7 +6,8 @@
  *   cada coluna numérica . um medidor; o nome da coluna é o título (ex.: "CPU", "Memória", "Disco C")
  *   "Detalhe" ............ (opcional) frase curta abaixo do nome
  * Com uma linha só, mostra mostradores grandes (meia-lua); com várias, uma lista de barras.
- * Ajustes: "Atenção a partir de" (80), "Alerta a partir de" (90), "Máximo" (100) e "Sufixo" (%).
+ * Em "Exibição": coluna do nome, formato, atenção (80), alerta (90), máximo (100), sufixo (%) e se
+ * maior é pior (uso de disco) ou melhor (disponibilidade).
  * Clicar num item usa o clique configurado na 1ª coluna.
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
@@ -21,21 +22,19 @@ import {
   achaColuna,
   clica,
   clicavel,
+  colunaDe,
   colunaNumerica,
   dadosDe,
   definicao,
   ehNumero,
   formataNumero,
+  numeroDe,
+  opcaoColuna,
+  opcaoLista,
+  opcaoNumero,
+  opcaoTexto,
+  textoDe,
 } from "./shared";
-
-function ajusteNumerico(titulo: string, padrao: number) {
-  return {
-    getSection: () => "Exibição",
-    title: titulo,
-    widget: "number",
-    getDefault: () => padrao,
-  };
-}
 
 const DEFINICAO = definicao({
   identifier: "custom:all-medidor",
@@ -44,51 +43,71 @@ const DEFINICAO = definicao({
   largura: 12,
   altura: 6,
   settings: {
-    "all.atencao": ajusteNumerico("Atenção a partir de", 80),
-    "all.alerta": ajusteNumerico("Alerta a partir de", 90),
-    "all.maximo": ajusteNumerico("Máximo", 100),
-    "all.sufixo": {
-      getSection: () => "Exibição",
-      title: "Sufixo",
-      widget: "input",
-      getDefault: () => "%",
-    },
+    "all.coluna_nome": opcaoColuna("Coluna do nome"),
+    "all.formato": opcaoLista(
+      "Formato",
+      [
+        ["auto", "Mostrador quando há um item"],
+        ["barras", "Sempre em barras"],
+      ],
+      "auto",
+    ),
+    "all.sentido": opcaoLista(
+      "Cores",
+      [
+        ["maior_pior", "Maior é pior"],
+        ["maior_melhor", "Maior é melhor"],
+      ],
+      "maior_pior",
+    ),
+    "all.atencao": opcaoNumero("Atenção a partir de", 80, "80"),
+    "all.alerta": opcaoNumero("Alerta a partir de", 90, "90"),
+    "all.maximo": opcaoNumero("Máximo", 100, "100"),
+    "all.sufixo": opcaoTexto("Sufixo", "%"),
   },
 });
 
 export function AllMedidor(props: VisualizationProps) {
   const { rows, cols } = dadosDe(props);
+  const iNome = colunaDe(props, "all.coluna_nome", cols, 0);
   const iDetalhe = achaColuna(cols, ["Detalhe"]);
   const medidas = cols
     .map((c, i) => ({ i, titulo: String(c.display_name ?? c.name) }))
-    .filter((m) => m.i > 0 && m.i !== iDetalhe && colunaNumerica(cols, rows, m.i));
+    .filter((m) => m.i !== iNome && m.i !== iDetalhe && colunaNumerica(cols, rows, m.i));
   if (!rows.length || !medidas.length) {
     return <SemDados />;
   }
 
-  const atencao = Number(props.settings["all.atencao"] ?? 80);
-  const alerta = Number(props.settings["all.alerta"] ?? 90);
-  const maximo = Number(props.settings["all.maximo"] ?? 100) || 100;
-  const sufixo = String(props.settings["all.sufixo"] ?? "%");
+  const atencao = numeroDe(props, "all.atencao") ?? 80;
+  const alerta = numeroDe(props, "all.alerta") ?? 90;
+  const maximo = numeroDe(props, "all.maximo") || 100;
+  const sufixo = textoDe(props, "all.sufixo", "%");
+  const melhor = textoDe(props, "all.sentido", "maior_pior") === "maior_melhor";
 
   const corDoValor = (v: unknown) => {
     if (!ehNumero(v)) {
       return PARADO;
     }
     const n = v as number;
-    return n >= alerta ? VERMELHO : n >= atencao ? AMARELO : VERDE;
+    if (n >= alerta) {
+      return melhor ? VERDE : VERMELHO;
+    }
+    if (n >= atencao) {
+      return AMARELO;
+    }
+    return melhor ? VERMELHO : VERDE;
   };
   const texto = (v: unknown) => (ehNumero(v) ? `${formataNumero(v)}${sufixo}` : "—");
   const fracao = (v: unknown) =>
     ehNumero(v) ? Math.min(1, Math.max(0, (v as number) / maximo)) : 0;
 
-  if (rows.length === 1) {
+  if (rows.length === 1 && textoDe(props, "all.formato", "auto") === "auto") {
     const r = rows[0];
-    const podeClicar = clicavel(props, 0, 0);
+    const podeClicar = clicavel(props, 0, iNome);
     const detalhe = iDetalhe >= 0 ? String(r[iDetalhe] ?? "") : "";
     return (
       <div
-        onClick={(e) => clica(props, 0, 0, e)}
+        onClick={(e) => clica(props, 0, iNome, e)}
         style={{
           ...ESTILO_RAIZ,
           display: "flex",
@@ -100,7 +119,7 @@ export function AllMedidor(props: VisualizationProps) {
         }}
       >
         <div style={{ textAlign: "center", fontWeight: 700, fontSize: 14 }}>
-          {String(r[0] ?? "")}
+          {String(r[iNome] ?? "")}
         </div>
         <div style={{ display: "flex", justifyContent: "center", gap: 18, minHeight: 0 }}>
           {medidas.map((m) => (
@@ -169,12 +188,12 @@ export function AllMedidor(props: VisualizationProps) {
         ))}
       </div>
       {rows.map((r, ri) => {
-        const podeClicar = clicavel(props, ri, 0);
+        const podeClicar = clicavel(props, ri, iNome);
         const detalhe = iDetalhe >= 0 ? String(r[iDetalhe] ?? "") : "";
         return (
           <div
             key={ri}
-            onClick={(e) => clica(props, ri, 0, e)}
+            onClick={(e) => clica(props, ri, iNome, e)}
             style={{
               display: "grid",
               gridTemplateColumns: colunas,
@@ -183,7 +202,7 @@ export function AllMedidor(props: VisualizationProps) {
               cursor: podeClicar ? "pointer" : "default",
             }}
           >
-            <div style={{ minWidth: 0 }} title={[r[0], detalhe].filter(Boolean).join(" · ")}>
+            <div style={{ minWidth: 0 }} title={[r[iNome], detalhe].filter(Boolean).join(" · ")}>
               <div
                 style={{
                   fontSize: 13,
@@ -193,7 +212,7 @@ export function AllMedidor(props: VisualizationProps) {
                   textOverflow: "ellipsis",
                 }}
               >
-                {String(r[0] ?? "")}
+                {String(r[iNome] ?? "")}
               </div>
               {detalhe && (
                 <div
@@ -236,7 +255,10 @@ export function AllMedidor(props: VisualizationProps) {
                     minWidth: 44,
                     textAlign: "right",
                     whiteSpace: "nowrap",
-                    color: ehNumero(r[m.i]) && (r[m.i] as number) >= atencao ? corDoValor(r[m.i]) : "inherit",
+                    color:
+                      ehNumero(r[m.i]) && corDoValor(r[m.i]) !== VERDE
+                        ? corDoValor(r[m.i])
+                        : "inherit",
                   }}
                 >
                   {texto(r[m.i])}

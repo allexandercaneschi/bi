@@ -12,6 +12,7 @@
  *   "Computador" ...................... texto abaixo do nome; se tiver clique configurado, clicar nele
  *                                        usa o clique dessa coluna (ex.: filtro por computador)
  *   "Último uso" / "Último contato" ... texto no rodapé
+ * Em "Exibição": colunas do nome e do tempo, largura do cartão e o que aparece em cada um.
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
 import { formatValue } from "metabase/visualizations/lib/formatting";
@@ -25,6 +26,7 @@ import {
   achaColuna,
   clica,
   clicavel,
+  colunaDe,
   comAcento,
   corDaSituacao,
   corDoNome,
@@ -33,6 +35,11 @@ import {
   definicao,
   ehNumero,
   iniciais,
+  numeroDe,
+  opcaoColuna,
+  opcaoNumero,
+  opcaoSim,
+  simDe,
   tempoRelativo,
 } from "./shared";
 
@@ -42,6 +49,16 @@ const DEFINICAO = definicao({
   nome: "ALL · Cartões de pessoas",
   largura: 24,
   altura: 7,
+  settings: {
+    "all.coluna_nome": opcaoColuna("Coluna do nome"),
+    "all.coluna_tempo": opcaoColuna("Coluna do número grande"),
+    "all.largura": opcaoNumero("Largura mínima do cartão (px)", 210, "210"),
+    "all.iniciais": opcaoSim("Mostrar círculo com iniciais"),
+    "all.situacao": opcaoSim("Mostrar situação"),
+    "all.barra": opcaoSim("Mostrar barra de produtividade"),
+    "all.ultimo": opcaoSim("Mostrar último uso"),
+    "all.alerta_fora": opcaoNumero("Destacar fora do trabalho a partir de (%)", 25, "25"),
+  },
 });
 
 function num(v: unknown): number | null {
@@ -53,11 +70,20 @@ export function AllPessoas(props: VisualizationProps) {
   if (!rows.length) {
     return <SemDados />;
   }
-  let iNome = achaColuna(cols, ["Colaborador", "Nome", "Pessoa"]);
-  if (iNome < 0) {
-    iNome = 0;
-  }
-  const iTempo = achaColuna(cols, ["Tempo", "Tempo por dia", "Tempo trabalhando"]);
+  const iNome = colunaDe(
+    props,
+    "all.coluna_nome",
+    cols,
+    Math.max(0, achaColuna(cols, ["Colaborador", "Nome", "Pessoa"])),
+  );
+  const iTempo = colunaDe(
+    props,
+    "all.coluna_tempo",
+    cols,
+    achaColuna(cols, ["Tempo", "Tempo por dia", "Tempo trabalhando"]),
+  );
+  const largura = Math.min(600, Math.max(140, numeroDe(props, "all.largura") ?? 210));
+  const alertaFora = numeroDe(props, "all.alerta_fora") ?? 25;
   const iDias = achaColuna(cols, ["Dias de uso", "Dias"]);
   const iProd = achaColuna(cols, ["Produtivo (%)", "Produtivo"]);
   const iNeutro = achaColuna(cols, ["Neutro (%)", "Neutro"]);
@@ -81,7 +107,7 @@ export function AllPessoas(props: VisualizationProps) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+          gridTemplateColumns: `repeat(auto-fill, minmax(${largura}px, 1fr))`,
           gap: 10,
         }}
       >
@@ -93,8 +119,10 @@ export function AllPessoas(props: VisualizationProps) {
           if (neutro == null && (prod != null || fora != null)) {
             neutro = Math.max(0, 100 - (prod ?? 0) - (fora ?? 0));
           }
-          const temBarra = prod != null || fora != null || neutro != null;
-          const situacao = iSit >= 0 ? String(r[iSit] ?? "") : "";
+          const temBarra =
+            simDe(props, "all.barra") && (prod != null || fora != null || neutro != null);
+          const situacao =
+            simDe(props, "all.situacao") && iSit >= 0 ? String(r[iSit] ?? "") : "";
           const podeClicar = clicavel(props, ri, iNome);
           const pcClicavel = iPc >= 0 && clicavel(props, ri, iPc);
           return (
@@ -116,6 +144,7 @@ export function AllPessoas(props: VisualizationProps) {
               <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                 <div
                   style={{
+                    display: simDe(props, "all.iniciais") ? "flex" : "none",
                     width: 36,
                     height: 36,
                     borderRadius: "50%",
@@ -123,7 +152,6 @@ export function AllPessoas(props: VisualizationProps) {
                     color: "#fff",
                     fontWeight: 700,
                     fontSize: 14,
-                    display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     flexShrink: 0,
@@ -235,14 +263,19 @@ export function AllPessoas(props: VisualizationProps) {
                     <span style={{ color: VERDE, fontWeight: 700 }}>
                       {prod != null ? `${Math.round(prod)}% produtivo` : ""}
                     </span>
-                    <span style={{ color: (fora ?? 0) >= 25 ? LARANJA : undefined, fontWeight: 600 }}>
+                    <span
+                      style={{
+                        color: (fora ?? 0) >= alertaFora ? LARANJA : undefined,
+                        fontWeight: 600,
+                      }}
+                    >
                       {fora != null ? `${Math.round(fora)}% fora do trabalho` : ""}
                     </span>
                   </div>
                 </div>
               )}
 
-              {iUltimo >= 0 && r[iUltimo] != null && (
+              {simDe(props, "all.ultimo") && iUltimo >= 0 && r[iUltimo] != null && (
                 <div
                   title={dataHora(r[iUltimo]) || formata(r[iUltimo], iUltimo)}
                   style={{ fontSize: 12, color: "var(--mb-color-text-tertiary)" }}

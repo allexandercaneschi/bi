@@ -9,6 +9,7 @@
  *   "Colaborador" ................ (opcional) legenda
  *   "Programa ou site" ........... (opcional) legenda
  * Se a imagem não carregar, o cartão mostra "Imagem indisponível" e continua abrindo a janela.
+ * Em "Exibição": coluna da imagem, tamanho das miniaturas e legenda.
  */
 import {
   type CSSProperties,
@@ -27,9 +28,15 @@ import {
   ESTILO_RAIZ,
   SemDados,
   achaColuna,
+  colunaDe,
   dadosDe,
   dataHora,
   definicao,
+  opcaoColuna,
+  opcaoLista,
+  opcaoSim,
+  simDe,
+  textoDe,
 } from "./shared";
 
 const DEFINICAO = definicao({
@@ -38,7 +45,22 @@ const DEFINICAO = definicao({
   nome: "ALL · Galeria de telas",
   largura: 24,
   altura: 9,
+  settings: {
+    "all.coluna_imagem": opcaoColuna("Coluna da imagem"),
+    "all.miniatura": opcaoLista(
+      "Tamanho das miniaturas",
+      [
+        ["pequena", "Pequenas"],
+        ["media", "Médias"],
+        ["grande", "Grandes"],
+      ],
+      "media",
+    ),
+    "all.legenda": opcaoSim("Mostrar legenda"),
+  },
 });
+
+const LARGURA_DA_MINIATURA: Record<string, number> = { pequena: 140, media: 190, grande: 280 };
 
 type Tela = {
   url: string;
@@ -55,6 +77,7 @@ export function AllGaleria(props: VisualizationProps) {
   if (iUrl < 0) {
     iUrl = cols.findIndex((c) => String(c.semantic_type ?? "").includes("URL"));
   }
+  iUrl = colunaDe(props, "all.coluna_imagem", cols, iUrl);
   if (!rows.length || iUrl < 0) {
     return <SemDados texto="Nenhuma tela capturada no período escolhido." />;
   }
@@ -78,12 +101,19 @@ export function AllGaleria(props: VisualizationProps) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
+          gridTemplateColumns: `repeat(auto-fill, minmax(${
+            LARGURA_DA_MINIATURA[textoDe(props, "all.miniatura", "media")] ?? 190
+          }px, 1fr))`,
           gap: 12,
         }}
       >
         {telas.map((t, i) => (
-          <Miniatura key={i} tela={t} onAbrir={() => setAberta(i)} />
+          <Miniatura
+            key={i}
+            tela={t}
+            legenda={simDe(props, "all.legenda")}
+            onAbrir={() => setAberta(i)}
+          />
         ))}
       </div>
       {aberta != null && aberta < telas.length && (
@@ -98,7 +128,15 @@ export function AllGaleria(props: VisualizationProps) {
   );
 }
 
-function Miniatura({ tela, onAbrir }: { tela: Tela; onAbrir: () => void }) {
+function Miniatura({
+  tela,
+  legenda,
+  onAbrir,
+}: {
+  tela: Tela;
+  legenda: boolean;
+  onAbrir: () => void;
+}) {
   const [falhou, setFalhou] = useState(false);
   const subtitulo = [tela.quando, tela.programa].filter(Boolean).join(" · ");
   const clique = (e: MouseEvent) => {
@@ -154,7 +192,7 @@ function Miniatura({ tela, onAbrir }: { tela: Tela; onAbrir: () => void }) {
           </span>
         )}
       </div>
-      <div style={{ padding: "8px 10px" }}>
+      <div style={{ padding: "8px 10px", display: legenda ? undefined : "none" }}>
         {tela.pessoa && <div style={{ fontWeight: 700, fontSize: 13 }}>{tela.pessoa}</div>}
         {subtitulo && (
           <div

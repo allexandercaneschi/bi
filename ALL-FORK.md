@@ -158,6 +158,10 @@ amarelo = atenção. Funcionam no tema claro e escuro.
 | ALL · Semáforo (`custom:all-semaforo`) | 1ª coluna = item, opcionais `Cor` ou `Situação` (cor), `Valor` e `Detalhe`. Ajuste `Tamanho` (grande para TV). |
 | ALL · Medidor de uso (`custom:all-medidor`) | 1ª coluna = item, cada coluna numérica = um medidor (0 a 100), opcional `Detalhe`. Ajustes de faixa: atenção 80, alerta 90. |
 
+Opções de edição: todas têm a aba **Exibição** (engrenagem da visualização) para escolher as colunas, o
+tamanho e o que aparece; sem mexer, cada uma descobre as colunas pelo nome. No Ranking, valores em
+percentual usam a barra de 0 a 100%.
+
 Clique: as visualizações usam o comportamento configurado no painel para a coluna clicada ("Ao clicar" >
 "Atualizar filtro do painel", link etc.). Sem clique configurado, nada acontece; valor vazio nunca dispara.
 

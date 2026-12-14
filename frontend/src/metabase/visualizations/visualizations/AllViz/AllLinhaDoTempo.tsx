@@ -7,6 +7,7 @@
  *   "Horas" ...... quanto tempo naquela hora (ou a 1ª coluna numérica que não seja a hora)
  * As horas vazias entre a primeira e a última aparecem como espaço (ex.: almoço).
  * Clicar numa hora usa o clique configurado na coluna "Hora" (ex.: filtro de hora do painel).
+ * Em "Exibição": colunas, hora inicial (7) e final (18), unidade e legenda.
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
 
@@ -17,11 +18,19 @@ import {
   achaColuna,
   clica,
   clicavel,
+  colunaDe,
   colunaNumerica,
   corDe,
   dadosDe,
   definicao,
   formataNumero,
+  numeroDe,
+  opcaoColuna,
+  opcaoNumero,
+  opcaoSim,
+  opcaoTexto,
+  simDe,
+  textoDe,
 } from "./shared";
 
 const DEFINICAO = definicao({
@@ -30,6 +39,15 @@ const DEFINICAO = definicao({
   nome: "ALL · Linha do tempo do dia",
   largura: 24,
   altura: 6,
+  settings: {
+    "all.coluna_hora": opcaoColuna("Coluna da hora"),
+    "all.coluna_valor": opcaoColuna("Coluna do tempo"),
+    "all.coluna_tipo": opcaoColuna("Coluna do tipo (cor)"),
+    "all.hora_inicial": opcaoNumero("Primeira hora mostrada", 7, "7"),
+    "all.hora_final": opcaoNumero("Última hora mostrada", 18, "18"),
+    "all.unidade": opcaoTexto("Unidade", "", "Automática"),
+    "all.legenda": opcaoSim("Mostrar legenda"),
+  },
 });
 
 const ORDEM_TIPOS = ["produtivo", "neutro", "fora do trabalho", "parado"];
@@ -41,15 +59,13 @@ function horaDe(v: unknown): number | null {
 
 export function AllLinhaDoTempo(props: VisualizationProps) {
   const { rows, cols } = dadosDe(props);
-  let iHora = achaColuna(cols, ["Hora"]);
-  if (iHora < 0) {
-    iHora = 0;
+  const iHora = colunaDe(props, "all.coluna_hora", cols, Math.max(0, achaColuna(cols, ["Hora"])));
+  const iTipo = colunaDe(props, "all.coluna_tipo", cols, achaColuna(cols, ["Tipo"]));
+  let iAuto = achaColuna(cols, ["Horas", "Minutos", "Valor"]);
+  if (iAuto < 0) {
+    iAuto = cols.findIndex((_c, i) => i !== iHora && colunaNumerica(cols, rows, i));
   }
-  const iTipo = achaColuna(cols, ["Tipo"]);
-  let iValor = achaColuna(cols, ["Horas", "Minutos", "Valor"]);
-  if (iValor < 0) {
-    iValor = cols.findIndex((_c, i) => i !== iHora && colunaNumerica(cols, rows, i));
-  }
+  const iValor = colunaDe(props, "all.coluna_valor", cols, iAuto);
   const pontos = rows
     .map((r, ri) => ({
       ri,
@@ -72,8 +88,11 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
     const ib = ORDEM_TIPOS.indexOf(b.toLowerCase());
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
-  const inicio = Math.min(7, ...pontos.map((p) => p.hora));
-  const fim = Math.max(18, ...pontos.map((p) => p.hora));
+  // Horas com uso fora do intervalo escolhido continuam aparecendo.
+  const inicial = Math.min(23, Math.max(0, Math.round(numeroDe(props, "all.hora_inicial") ?? 7)));
+  const final = Math.min(23, Math.max(0, Math.round(numeroDe(props, "all.hora_final") ?? 18)));
+  const inicio = Math.min(inicial, ...pontos.map((p) => p.hora));
+  const fim = Math.max(final, ...pontos.map((p) => p.hora));
   const horas: number[] = [];
   for (let h = inicio; h <= fim; h++) {
     horas.push(h);
@@ -94,7 +113,9 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
       Array.from(porHora.get(h)?.values() ?? []).reduce((s, v) => s + v, 0),
     ),
   );
-  const unidade = semAcentoMin(cols[iValor]?.display_name).startsWith("min") ? "min" : "h";
+  const unidade =
+    textoDe(props, "all.unidade") ||
+    (semAcentoMin(cols[iValor]?.display_name).startsWith("min") ? "min" : "h");
 
   return (
     <div
@@ -179,24 +200,26 @@ export function AllLinhaDoTempo(props: VisualizationProps) {
           </div>
         ))}
       </div>
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          flexWrap: "wrap",
-          fontSize: 12,
-          color: "var(--mb-color-text-secondary)",
-        }}
-      >
-        {tipos.map((t) => (
-          <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span
-              style={{ width: 12, height: 12, borderRadius: 3, background: corDe(t, AZUL) }}
-            />
-            {t}
-          </span>
-        ))}
-      </div>
+      {simDe(props, "all.legenda") && (
+        <div
+          style={{
+            display: "flex",
+            gap: 16,
+            flexWrap: "wrap",
+            fontSize: 12,
+            color: "var(--mb-color-text-secondary)",
+          }}
+        >
+          {tipos.map((t) => (
+            <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span
+                style={{ width: 12, height: 12, borderRadius: 3, background: corDe(t, AZUL) }}
+              />
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

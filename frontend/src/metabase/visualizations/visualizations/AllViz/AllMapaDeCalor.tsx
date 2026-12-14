@@ -5,7 +5,9 @@
  *   1ª coluna ............ nome da linha (ex.: colaborador). Clicar no nome usa o clique configurado nessa coluna.
  *   colunas numéricas .... os quadrados; o cabeçalho é o nome da coluna (ex.: Seg, Ter, Qua...)
  *   colunas de texto ..... (opcionais, depois da 1ª) aparecem à direita, como informação extra
- * Ajustes: "Verde a partir de" (padrão 60), "Amarelo abaixo de" (padrão 40), "Sufixo" (padrão "%").
+ * Em "Exibição": limite alto (padrão 60), limite baixo (40), sufixo ("%"), se maior é melhor ou pior,
+ * e se os valores e a legenda aparecem. Maior é melhor: verde no alto e amarelo embaixo; maior é pior:
+ * laranja no alto e verde embaixo.
  * Entre os dois limites o quadrado fica cinza; valor vazio fica tracejado.
  */
 import type { VisualizationProps } from "metabase/visualizations/types";
@@ -14,6 +16,7 @@ import {
   AMARELO,
   CINZA,
   ESTILO_RAIZ,
+  LARANJA,
   SemDados,
   VERDE,
   clica,
@@ -23,6 +26,13 @@ import {
   definicao,
   ehNumero,
   formataNumero,
+  numeroDe,
+  opcaoLista,
+  opcaoNumero,
+  opcaoSim,
+  opcaoTexto,
+  simDe,
+  textoDe,
 } from "./shared";
 
 const DEFINICAO = definicao({
@@ -32,24 +42,19 @@ const DEFINICAO = definicao({
   largura: 24,
   altura: 8,
   settings: {
-    "all.verde_a_partir_de": {
-      getSection: () => "Exibição",
-      title: "Verde a partir de",
-      widget: "number",
-      getDefault: () => 60,
-    },
-    "all.amarelo_abaixo_de": {
-      getSection: () => "Exibição",
-      title: "Amarelo abaixo de",
-      widget: "number",
-      getDefault: () => 40,
-    },
-    "all.sufixo": {
-      getSection: () => "Exibição",
-      title: "Sufixo",
-      widget: "input",
-      getDefault: () => "%",
-    },
+    "all.verde_a_partir_de": opcaoNumero("Limite alto", 60, "60"),
+    "all.amarelo_abaixo_de": opcaoNumero("Limite baixo", 40, "40"),
+    "all.sentido": opcaoLista(
+      "Cores",
+      [
+        ["maior_melhor", "Maior é melhor"],
+        ["maior_pior", "Maior é pior"],
+      ],
+      "maior_melhor",
+    ),
+    "all.sufixo": opcaoTexto("Sufixo", "%"),
+    "all.valores": opcaoSim("Mostrar os valores nos quadrados"),
+    "all.legenda": opcaoSim("Mostrar legenda"),
   },
 });
 
@@ -58,9 +63,13 @@ export function AllMapaDeCalor(props: VisualizationProps) {
   if (!rows.length || cols.length < 2) {
     return <SemDados />;
   }
-  const verde = Number(props.settings["all.verde_a_partir_de"] ?? 60);
-  const amarelo = Number(props.settings["all.amarelo_abaixo_de"] ?? 40);
-  const sufixo = String(props.settings["all.sufixo"] ?? "%");
+  const verde = numeroDe(props, "all.verde_a_partir_de") ?? 60;
+  const amarelo = numeroDe(props, "all.amarelo_abaixo_de") ?? 40;
+  const sufixo = textoDe(props, "all.sufixo", "%");
+  const pior = textoDe(props, "all.sentido", "maior_melhor") === "maior_pior";
+  const corAlta = pior ? LARANJA : VERDE;
+  const corBaixa = pior ? VERDE : AMARELO;
+  const mostraValores = simDe(props, "all.valores");
   const celulas: number[] = [];
   const extras: number[] = [];
   cols.forEach((_c, i) => {
@@ -71,7 +80,7 @@ export function AllMapaDeCalor(props: VisualizationProps) {
   });
 
   const corDaCelula = (v: number) =>
-    v >= verde ? VERDE : v < amarelo ? AMARELO : CINZA;
+    v >= verde ? corAlta : v < amarelo ? corBaixa : CINZA;
 
   const grade = `minmax(110px, 1.6fr) repeat(${celulas.length}, minmax(40px, 1fr))${
     extras.length ? ` repeat(${extras.length}, minmax(80px, auto))` : ""
@@ -166,8 +175,7 @@ export function AllMapaDeCalor(props: VisualizationProps) {
                     justifyContent: "center",
                   }}
                 >
-                  {formataNumero(n, 0)}
-                  {sufixo}
+                  {mostraValores ? `${formataNumero(n, 0)}${sufixo}` : ""}
                 </div>
               );
             }),
@@ -187,21 +195,23 @@ export function AllMapaDeCalor(props: VisualizationProps) {
           ];
         })}
       </div>
-      <div
-        style={{
-          display: "flex",
-          gap: 16,
-          flexWrap: "wrap",
-          marginTop: 12,
-          fontSize: 12,
-          color: "var(--mb-color-text-secondary)",
-        }}
-      >
-        <Legenda cor={VERDE} texto={`${verde}${sufixo} ou mais`} />
-        <Legenda cor={CINZA} texto={`entre ${amarelo} e ${verde}${sufixo}`} />
-        <Legenda cor={AMARELO} texto={`abaixo de ${amarelo}${sufixo}`} />
-        <Legenda tracejado texto="sem uso" />
-      </div>
+      {simDe(props, "all.legenda") && (
+        <div
+          style={{
+            display: "flex",
+            gap: 16,
+            flexWrap: "wrap",
+            marginTop: 12,
+            fontSize: 12,
+            color: "var(--mb-color-text-secondary)",
+          }}
+        >
+          <Legenda cor={corAlta} texto={`${verde}${sufixo} ou mais`} />
+          <Legenda cor={CINZA} texto={`entre ${amarelo} e ${verde}${sufixo}`} />
+          <Legenda cor={corBaixa} texto={`abaixo de ${amarelo}${sufixo}`} />
+          <Legenda tracejado texto="sem uso" />
+        </div>
+      )}
     </div>
   );
 }

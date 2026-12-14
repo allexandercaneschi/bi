@@ -7,6 +7,7 @@
  * maiúsculas), então o contrato de cada uma está descrito no topo do seu arquivo.
  */
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { t } from "ttag";
 
 import { columnSettings } from "metabase/visualizations/lib/settings/column";
 import type {
@@ -300,6 +301,133 @@ export function SemDados({ texto = "Sem dados no período escolhido." }: { texto
 
 export function Moldura({ children }: { children: ReactNode }) {
   return <div style={ESTILO_RAIZ}>{children}</div>;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Opções de edição: aparecem na aba "Exibição" do editor da pergunta e das opções de visualização do painel.
+// Toda opção tem um padrão que mantém a aparência de quando nada foi escolhido.
+
+/** Valor de "coluna automática": a visualização descobre a coluna pelo nome, como descrito no topo do arquivo. */
+export const AUTOMATICA = "__auto";
+
+// t`Display` faz a aba vir antes de "Formatação" (ordem das seções do Metabase).
+const secaoExibicao = () => t`Display`;
+
+export function opcaoTexto(titulo: string, padrao = "", dica = "") {
+  return {
+    getSection: secaoExibicao,
+    title: titulo,
+    widget: "input",
+    getDefault: () => padrao,
+    getProps: () => ({ placeholder: dica }),
+  };
+}
+
+export function opcaoNumero(titulo: string, padrao?: number, dica = "Automático") {
+  return {
+    getSection: secaoExibicao,
+    title: titulo,
+    widget: "number",
+    getDefault: () => padrao,
+    getProps: () => ({ placeholder: dica }),
+  };
+}
+
+export function opcaoSim(titulo: string, padrao = true) {
+  return {
+    getSection: secaoExibicao,
+    title: titulo,
+    widget: "toggle",
+    inline: true,
+    getDefault: () => padrao,
+  };
+}
+
+/** Lista de escolha; cada opção é [valor guardado, texto mostrado]. */
+export function opcaoLista(titulo: string, opcoes: [string, string][], padrao: string) {
+  return {
+    getSection: secaoExibicao,
+    title: titulo,
+    widget: "select",
+    getDefault: () => padrao,
+    getProps: () => ({ options: opcoes.map(([value, name]) => ({ name, value })) }),
+  };
+}
+
+/** Escolha de uma coluna do resultado da pergunta. */
+export function opcaoColuna(titulo: string) {
+  return {
+    getSection: secaoExibicao,
+    title: titulo,
+    widget: "select",
+    getDefault: () => AUTOMATICA,
+    getProps: (series: any) => ({
+      options: [
+        { name: "Automática", value: AUTOMATICA },
+        ...(series?.[0]?.data?.cols ?? []).map((c: any) => ({
+          name: String(c.display_name ?? c.name),
+          value: String(c.name),
+        })),
+      ],
+    }),
+  };
+}
+
+export function opcaoTamanho() {
+  return opcaoLista(
+    "Tamanho",
+    [
+      ["normal", "Normal"],
+      ["grande", "Grande (TV)"],
+    ],
+    "normal",
+  );
+}
+
+export const CORES_OPCOES: [string, string][] = [
+  ["azul", "Azul"],
+  ["verde", "Verde"],
+  ["amarelo", "Amarelo"],
+  ["laranja", "Laranja"],
+  ["vermelho", "Vermelho"],
+  ["roxo", "Roxo"],
+  ["cinza", "Cinza"],
+];
+
+function ajuste(props: VisualizationProps, chave: string): unknown {
+  return (props.settings as Record<string, unknown>)[chave];
+}
+
+export function textoDe(props: VisualizationProps, chave: string, padrao = ""): string {
+  const v = ajuste(props, chave);
+  return v == null ? padrao : String(v);
+}
+
+export function numeroDe(props: VisualizationProps, chave: string): number | null {
+  const v = ajuste(props, chave);
+  return ehNumero(v) ? (v as number) : null;
+}
+
+export function simDe(props: VisualizationProps, chave: string, padrao = true): boolean {
+  const v = ajuste(props, chave);
+  return typeof v === "boolean" ? v : padrao;
+}
+
+/** Índice da coluna escolhida na opção; sem escolha (ou se a coluna sumiu da consulta), o índice automático. */
+export function colunaDe(
+  props: VisualizationProps,
+  chave: string,
+  cols: Dados["cols"],
+  automatico: number,
+): number {
+  const nome = ajuste(props, chave);
+  if (typeof nome === "string" && nome !== AUTOMATICA) {
+    const i = cols.findIndex((c) => String(c.name) === nome);
+    if (i >= 0) {
+      return i;
+    }
+  }
+  return automatico;
 }
 
 /** Monta a definição padrão de uma visualização ALL. */
