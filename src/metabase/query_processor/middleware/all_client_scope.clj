@@ -43,7 +43,8 @@
   "Códigos que pertencem a serviços contratados à parte. Os demais códigos são sempre liberados."
   {"wazuh" "auditoria"
    "squid" "navegacao"
-   "watcher" "monitoramento"})
+   "watcher" "monitoramento"
+   "cpanel" "hospedagem"})
 
 (def ^:private valid-code-value
   ;; letras (com acento), números, espaço e . , : _ - / (nomes de grupo do Zabbix podem ter "/");

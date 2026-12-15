@@ -201,6 +201,7 @@ usa **marcadores** no lugar dos códigos do cliente, e o servidor troca cada mar
 | `__ALL_WAZUH__` | Schema da auditoria (serviço **auditoria**) | `cli_tecmar` |
 | `__ALL_SQUID__` | Cliente nos logs de navegação (serviço **navegacao**) | `tecmar` |
 | `__ALL_WATCHER__` | Slug do cliente no ALL Watcher (serviço **monitoramento**, aba "Monitoramento…") | `tecmar` |
+| `__ALL_CPANEL__` | Usuário(s) da conta no cPanel/WHM (serviço **hospedagem**, aba "Hospedagem…"); no SQL: `usuario = ANY(string_to_array('__ALL_CPANEL__', ','))` | `tecmar,grupotecmarprote` |
 
 **Abas dentro de abas.** Um painel mostra sub-abas quando o nome da aba tem o formato `Grupo › Sub-aba`
 (separador " › " com espaços; ex.: `Monitoramento de atividade › Visão geral`). A primeira linha de abas mostra os

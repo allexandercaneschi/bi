@@ -75,6 +75,13 @@ export const ALL_CLIENT_CODE_FIELDS: AllClientCodeField[] = [
       "Identificador (slug) do cliente no painel do ALL Watcher, em letras minúsculas.",
     placeholder: "tecmar",
   },
+  {
+    key: "cpanel",
+    label: "cPanel (hospedagem e e-mail)",
+    description:
+      "Usuário(s) da conta no cPanel, como aparece no WHM. Mais de um: separe por vírgula.",
+    placeholder: "tecmar,grupotecmarprote",
+  },
 ];
 
 export interface AllClientService {
@@ -108,6 +115,13 @@ export const ALL_CLIENT_SERVICES: AllClientService[] = [
     pitch:
       "Saiba como o tempo da equipe é usado no computador: quanto se trabalha, em quais programas e sites, e como foi o dia de cada colaborador. Resumos claros, sem termos técnicos, e telas capturadas para conferir.",
     tabNamePattern: /monitora/i,
+  },
+  {
+    key: "hospedagem",
+    title: "Hospedagem e E-mail",
+    pitch:
+      "Acompanhe o espaço usado pelo site e pelo e-mail da empresa: total de cada conta e a ocupação de cada caixa de e-mail em relação à cota. Avisos antes de uma caixa encher e de o e-mail parar de receber.",
+    tabNamePattern: /hospedagem/i,
   },
 ];
 

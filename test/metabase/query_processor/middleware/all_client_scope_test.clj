@@ -6,10 +6,11 @@
    [metabase.query-processor.middleware.all-client-scope :as all-client-scope]))
 
 (def ^:private config
-  {:12 {:codes    {:erp "6,7,23" :zabbix "30" :tactical "Tecmar" :wazuh "cli_tecmar"}
-        :services {:auditoria false :navegacao false}}
-   :13 {:codes    {:erp "40" :wazuh "cli_outro"}
-        :services {:auditoria true}}})
+  {:12 {:codes    {:erp "6,7,23" :zabbix "30" :tactical "Tecmar" :wazuh "cli_tecmar"
+                   :cpanel "tecmar,grupotecmarprote"}
+        :services {:auditoria false :navegacao false :hospedagem false}}
+   :13 {:codes    {:erp "40" :wazuh "cli_outro" :cpanel "allte584"}
+        :services {:auditoria true :hospedagem true}}})
 
 (defn- native-query [sql & {:keys [tags parameters]}]
   (cond-> {:lib/type :mbql/query
@@ -60,6 +61,22 @@
     (is (= "SELECT * FROM cli_outro.eventos"
            (sql-of (scope! (native-query "SELECT * FROM __ALL_WAZUH__.eventos") :user-id 5 :client-group 13))))))
 
+(deftest cpanel-hospedagem-test
+  (testing "cliente com hospedagem contratada recebe só as contas cPanel do próprio grupo"
+    (is (= "SELECT * FROM bi.caixas WHERE usuario = ANY(string_to_array('allte584', ','))"
+           (sql-of (scope! (native-query "SELECT * FROM bi.caixas WHERE usuario = ANY(string_to_array('__ALL_CPANEL__', ','))")
+                           :user-id 5 :client-group 13)))))
+  (testing "cliente sem hospedagem contratada é bloqueado"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"não contratado"
+                          (scope! (native-query "SELECT * FROM bi.caixas WHERE usuario = ANY(string_to_array('__ALL_CPANEL__', ','))")
+                                  :user-id 5 :client-group 12))))
+  (testing "equipe vê as contas do cliente escolhido, contratado ou não, com várias contas"
+    (let [q (native-query "SELECT * FROM bi.contas WHERE usuario = ANY(string_to_array('__ALL_CPANEL__', ',')) /* {{all_cliente}} */"
+                          :tags [client-tag]
+                          :parameters [(client-param ["Grupo Tecmar"])])]
+      (is (= "SELECT * FROM bi.contas WHERE usuario = ANY(string_to_array('tecmar,grupotecmarprote', ',')) /*  */"
+             (sql-of (scope! q :user-id 1 :superuser? true)))))))
+
 (deftest staff-user-test
   (testing "equipe escolhe o cliente pelo filtro e vê serviços não contratados"
     (let [q (native-query "SELECT * FROM __ALL_WAZUH__.e WHERE g = __ALL_ZABBIX__ /* {{all_cliente}} */"
@@ -103,9 +120,11 @@
                               (all-client-scope/apply-client-scope (native-query "SELECT __ALL_ERP__"))))))))
 
 (deftest normalized-config-test
-  (is (= {"12" {:codes {"erp" "6,7,23" "zabbix" "30" "tactical" "Tecmar" "wazuh" "cli_tecmar"}
-                :services {"auditoria" false "navegacao" false}}
-          "13" {:codes {"erp" "40" "wazuh" "cli_outro"} :services {"auditoria" true}}}
+  (is (= {"12" {:codes {"erp" "6,7,23" "zabbix" "30" "tactical" "Tecmar" "wazuh" "cli_tecmar"
+                        "cpanel" "tecmar,grupotecmarprote"}
+                :services {"auditoria" false "navegacao" false "hospedagem" false}}
+          "13" {:codes {"erp" "40" "wazuh" "cli_outro" "cpanel" "allte584"}
+                :services {"auditoria" true "hospedagem" true}}}
          (#'all-client-scope/normalized-config* config))))
 
 (deftest client-group-names-for-staff-test
