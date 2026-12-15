@@ -203,6 +203,8 @@ usa **marcadores** no lugar dos códigos do cliente, e o servidor troca cada mar
 | `__ALL_WATCHER__` | Slug do cliente no ALL Watcher (serviço **monitoramento**, aba "Monitoramento…") | `tecmar` |
 | `__ALL_CPANEL__` | Usuário(s) da conta no cPanel/WHM (serviço **hospedagem**, aba "Hospedagem…"); no SQL: `usuario = ANY(string_to_array('__ALL_CPANEL__', ','))` | `tecmar,grupotecmarprote` |
 
+O monitoramento de hospedagem e e-mail (coletor do WHM, banco `cpanel`, painéis de suporte e TV) fica em `all-cpanel/` (ver o README de lá).
+
 **Abas dentro de abas.** Um painel mostra sub-abas quando o nome da aba tem o formato `Grupo › Sub-aba`
 (separador " › " com espaços; ex.: `Monitoramento de atividade › Visão geral`). A primeira linha de abas mostra os
 grupos e, ao escolher um grupo com sub-abas, aparece uma segunda linha com os nomes curtos. Abas sem o separador
