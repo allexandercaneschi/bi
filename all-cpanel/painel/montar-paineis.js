@@ -4,13 +4,13 @@
  * Como usar: entre no Metabase como ADMINISTRADOR, abra o console do navegador (F12) e cole este arquivo
  * inteiro, depois chame:
  *
- *   await montarPaineis({ colCliente: <id da pasta das perguntas da aba do cliente> })          // simula
- *   await montarPaineis({ colCliente: <id>, aplicar: true })                                    // grava
+ *   await montarPaineis()                      // simula
+ *   await montarPaineis({ aplicar: true })     // grava
  *
  * Opções:
  *   banco        nome do banco no Metabase (padrão "cPanel")
  *   painelCliente nome do painel que recebe a aba do cliente (padrão "Painel do Cliente")
- *   colCliente   id da pasta onde ficam as perguntas da aba do cliente (as do painel modelo)
+ *   colCliente   id da pasta das perguntas da aba do cliente (padrão: Perguntas › Painel do Cliente › Hospedagem e e-mail)
  *   aplicar      sem isso só mostra o que faria
  *
  * Organização (a mesma do resto do B.I, não mude):
@@ -76,7 +76,7 @@ SELECT aviso AS "Aviso", nivel AS "Nível" FROM (
       coleta: { nome: 'Coleta do cPanel', d: 'custom:all-indicador', semEscopo: true, sql: `SELECT situacao AS "Coleta", 'última leitura há ' || CASE WHEN horas_desde < 1 THEN round(horas_desde*60)::int || ' min' ELSE round(horas_desde,1) || ' h' END AS "Detalhe", CASE situacao WHEN 'Em dia' THEN 'verde' WHEN 'Parcial' THEN 'amarelo' ELSE 'laranja' END AS "Cor" FROM bi.coleta ORDER BY ultima_coleta DESC LIMIT 1` },
       medidor: { nome: 'Ocupação das contas', d: 'custom:all-medidor', desc: 'Espaço usado em relação à cota de cada conta de hospedagem. Contas sem limite aparecem com 0%.', sql: `SELECT usuario AS "Conta", COALESCE(round(ocupacao_pct),0) AS "Ocupação (%)", round(usado_gb,1) || ' GB de ' || COALESCE(round(cota_gb,1)::text || ' GB', 'sem limite') AS "Detalhe" FROM bi.contas WHERE ${W} ORDER BY ocupacao_pct DESC NULLS LAST, usuario${F}` },
       avisos: { nome: 'Pontos de atenção', d: 'custom:all-avisos', desc: 'Caixas e contas a partir de 80% da cota, e contas que devem encher em menos de 60 dias.', sql: sqlAvisos(W, F, false, 0) },
-      contas: { nome: 'Contas de hospedagem', d: 'table', vs: VS_TABELA, sql: `SELECT usuario AS "Conta", dominio AS "Domínio", round(usado_gb,1) AS "Usado (GB)", round(cota_gb,1) AS "Cota (GB)", round(ocupacao_pct,1) AS "Ocupação (%)", situacao AS "Situação", caixas AS "Caixas", caixas_atencao + caixas_criticas AS "Caixas em alerta", round(e_mail_gb,1) AS "E-mail (GB)", round(dias_para_encher) AS "Dias para encher" FROM bi.contas WHERE ${W} ORDER BY ocupacao_pct DESC NULLS LAST, usuario${F}` },
+      contas: { nome: 'Contas de hospedagem - lista', d: 'table', vs: VS_TABELA, sql: `SELECT usuario AS "Conta", dominio AS "Domínio", round(usado_gb,1) AS "Usado (GB)", round(cota_gb,1) AS "Cota (GB)", round(ocupacao_pct,1) AS "Ocupação (%)", situacao AS "Situação", caixas AS "Caixas", caixas_atencao + caixas_criticas AS "Caixas em alerta", round(e_mail_gb,1) AS "E-mail (GB)", round(dias_para_encher) AS "Dias para encher" FROM bi.contas WHERE ${W} ORDER BY ocupacao_pct DESC NULLS LAST, usuario${F}` },
       caixas: { nome: 'Caixas de e-mail por ocupação', d: 'table', vs: VS_TABELA, desc: 'Todas as caixas, da mais cheia para a mais vazia. Caixas sem cota aparecem sem percentual.', sql: `SELECT email AS "Caixa", usuario AS "Conta", round(usado_mb) AS "Usado (MB)", round(cota_mb) AS "Cota (MB)", round(ocupacao_pct,1) AS "Ocupação (%)", situacao AS "Situação" FROM bi.caixas WHERE ${W} ORDER BY ocupacao_pct DESC NULLS LAST, email${F}` },
       evolucao: { nome: 'Evolução do espaço', d: 'line', vs: VS_LINHA, desc: 'Espaço usado por conta nos últimos 90 dias (uma leitura por dia).', sql: `SELECT dia AS "Dia", usuario AS "Conta", round(usado_gb,2) AS "Espaço (GB)" FROM bi.contas_historico WHERE ${W} AND dia >= current_date - 90 ORDER BY 1${F}` },
     };
@@ -187,7 +187,8 @@ SELECT aviso AS "Aviso", nivel AS "Nível" FROM (
   resultado.tv3 = await montarPainel('Hospedagem TV 3 - Evolução', 'TV do suporte: evolução do espaço usado e crescimento das contas.', TV3, 'tv');
 
   // ---------- aba do cliente ----------
-  if (!opc.colCliente) { log('colCliente não informado: aba do cliente não montada.'); return resultado; }
+  // padrão da produção: Perguntas › Painel do Cliente › uma pasta por aba
+  const colCliente = opc.colCliente || await garantirPasta(['Perguntas', 'Painel do Cliente', 'Hospedagem e e-mail']);
   const pesq = (await api('GET', `/api/search?q=${encodeURIComponent(NOME_PAINEL_CLIENTE)}&models=dashboard`)).data || [];
   const alvo = pesq.find((x) => x.name === NOME_PAINEL_CLIENTE);
   if (!alvo) throw new Error(`Painel "${NOME_PAINEL_CLIENTE}" não encontrado.`);
@@ -202,7 +203,7 @@ SELECT aviso AS "Aviso", nivel AS "Nível" FROM (
   let n = 2;
   const ids = [];
   for (const [esp, col, linha, w, h] of ABA_CLIENTE) {
-    const id = await garantirPergunta(esp, 'cliente', opc.colCliente);
+    const id = await garantirPergunta(esp, 'cliente', colCliente);
     ids.push(id);
     novos.push({ ...dashcard(id, col, linha, w, h, [{ parameter_id: parCliente.id, card_id: id, target: ['variable', ['template-tag', 'all_cliente']] }]), id: -n, dashboard_tab_id: -1 });
     n++;
