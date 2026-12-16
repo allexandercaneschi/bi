@@ -1,5 +1,10 @@
 import _ from "underscore";
 
+import {
+  MOBILE_MIN_CARD_HEIGHT,
+  getMobileSettings,
+  sortForMobile,
+} from "metabase/dashboard/all-mobile-layout";
 import { getMobileHeight } from "metabase/visualizations/shared/utils/sizes";
 import type { BaseDashboardCard } from "metabase-types/api";
 
@@ -18,18 +23,28 @@ type DashcardLayout = {
   y: number;
 };
 
-export function generateMobileLayout(desktopLayout: DashcardLayout[]) {
+export function generateMobileLayout(
+  desktopLayout: DashcardLayout[],
+  { isPhonePreview = false }: { isPhonePreview?: boolean } = {},
+) {
   const mobile: DashcardLayout[] = [];
-  desktopLayout.forEach((item) => {
+  sortForMobile(desktopLayout, (item) => item.dashcard).forEach((item) => {
     const card = item.dashcard.card;
+    const settings = getMobileSettings(item.dashcard);
+
+    // na prévia o cartão oculto continua na tela, para poder voltar
+    if (settings.hidden && !isPhonePreview) {
+      return;
+    }
 
     mobile.push({
       ...item,
       x: 0,
       y: sumVerticalSpace(mobile),
-      h: getMobileHeight(card.display, item.h),
+      h: settings.height ?? getMobileHeight(card.display, item.h),
       w: 1,
       minW: 1,
+      ...(isPhonePreview && { minH: MOBILE_MIN_CARD_HEIGHT }),
     });
   });
   return mobile;

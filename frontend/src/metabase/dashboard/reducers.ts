@@ -29,6 +29,7 @@ import {
   tabsReducer,
   type undoRemoveCardFromDashboard,
 } from "./actions";
+import { keepMobileSettings } from "./all-mobile-layout";
 import { INITIAL_DASHBOARD_STATE } from "./constants";
 import {
   autoApplyFilters,
@@ -121,7 +122,11 @@ const dashcards = createReducer(
         onReplaceAllDashCardVisualizationSettings,
         (state, { payload: { id, settings } }) =>
           chain(state)
-            .assocIn([id, "visualization_settings"], settings)
+            // fork ALL: trocar as opções do gráfico não apaga a versão de celular
+            .assocIn(
+              [id, "visualization_settings"],
+              keepMobileSettings(state[id]?.visualization_settings, settings),
+            )
             .assocIn([id, "isDirty"], true)
             .value(),
       )

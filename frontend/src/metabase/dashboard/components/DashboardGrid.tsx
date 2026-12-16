@@ -22,7 +22,14 @@ import EmbedFrameS from "metabase/embedding/theme.module.css";
 import { connect } from "metabase/redux";
 import type { State } from "metabase/redux/store";
 import { addUndo } from "metabase/redux/undo";
-import { Box, Flex, type FlexProps } from "metabase/ui";
+import { getUserIsAdmin } from "metabase/selectors/user";
+import {
+  Box,
+  Button,
+  Flex,
+  type FlexProps,
+  SegmentedControl,
+} from "metabase/ui";
 import { isQuestionDashCard } from "metabase/utils/dashboard";
 import {
   GRID_ASPECT_RATIO,
@@ -32,6 +39,7 @@ import {
   MIN_ROW_HEIGHT,
 } from "metabase/utils/dashboard_grid";
 import LegendS from "metabase/visualizations/components/Legend.module.css";
+import { getMobileHeight } from "metabase/visualizations/shared/utils/sizes";
 import { VisualizerModal } from "metabase/visualizer/components/VisualizerModal";
 import {
   isVisualizerDashboardCard,
@@ -59,6 +67,12 @@ import {
   showClickBehaviorSidebar,
   trashDashboardQuestion,
 } from "../actions";
+import {
+  PHONE_PREVIEW_WIDTH,
+  getMobileChanges,
+  getMobileSettings,
+  withMobileSettings,
+} from "../all-mobile-layout";
 import { type DashboardContextReturned, useDashboardContext } from "../context";
 import {
   getInitialCardSizes,
@@ -97,6 +111,9 @@ interface DashboardGridInnerState {
     dashcardId: number;
     state: VisualizerVizDefinition;
   };
+
+  /** Fork ALL: editor showing the phone version of the dashboard */
+  isPhonePreview: boolean;
 }
 
 /** Props from the previous render to use for comparison in getDerivedStateFromProps */
@@ -109,6 +126,7 @@ type LastProps = {
 const mapStateToProps = (state: State) => ({
   dashcards: getDashcards(state),
   dashcardData: getDashcardDataMap(state),
+  isAdmin: getUserIsAdmin(state),
 });
 
 const mapDispatchToProps = {
@@ -196,6 +214,7 @@ class DashboardGridInner extends Component<
         this.state?.initialCardSizes,
       ),
       replaceCardModalDashCard: null,
+      isPhonePreview: false,
       isDragging: false,
       isAnimationPaused: true,
       _lastProps: {
@@ -273,9 +292,13 @@ class DashboardGridInner extends Component<
         : state.initialCardSizes;
 
     return {
+      // fork ALL: ao sair da edição, a próxima volta a abrir em "Computador"
+      isPhonePreview: isEditing && state.isPhonePreview,
       visibleCardIds,
       initialCardSizes,
-      layouts: getLayouts(visibleCards, state.initialCardSizes),
+      layouts: getLayouts(visibleCards, state.initialCardSizes, {
+        isPhonePreview: isEditing && state.isPhonePreview,
+      }),
       _lastProps: {
         dashboard,
         isEditing,
@@ -292,6 +315,20 @@ class DashboardGridInner extends Component<
     breakpoint: GridBreakpoint;
   }) => {
     const { setMultipleDashCardAttributes, isEditing } = this.props;
+
+    // Fork ALL: the phone preview saves its own order and heights
+    if (this.isPhonePreview && breakpoint === "mobile") {
+      const changes = getMobileChanges(
+        this.getVisibleCards(),
+        layout,
+        (dashcard) =>
+          getMobileHeight(dashcard.card.display, dashcard.size_y ?? 0),
+      );
+      if (changes.length > 0) {
+        setMultipleDashCardAttributes({ dashcards: changes });
+      }
+      return;
+    }
 
     // We allow moving and resizing cards only on the desktop
     // Ensures onLayoutChange triggered by window resize,
@@ -584,6 +621,40 @@ class DashboardGridInner extends Component<
     );
   }
 
+  get isPhonePreview() {
+    const { isEditing, isAdmin } = this.props;
+    return isEditing && isAdmin && this.state.isPhonePreview;
+  }
+
+  toggleHiddenOnPhone = (dashcard: DashboardCard) => {
+    const mobile = getMobileSettings(dashcard);
+    this.props.setDashCardAttributes({
+      id: dashcard.id,
+      attributes: {
+        visualization_settings: withMobileSettings(dashcard, {
+          ...mobile,
+          hidden: !mobile.hidden,
+        }),
+      },
+    });
+  };
+
+  resetPhoneLayout = () => {
+    const changes = this.getVisibleCards()
+      .filter(
+        (dashcard) => Object.keys(getMobileSettings(dashcard)).length > 0,
+      )
+      .map((dashcard) => ({
+        id: dashcard.id,
+        attributes: {
+          visualization_settings: withMobileSettings(dashcard, {}),
+        },
+      }));
+    if (changes.length > 0) {
+      this.props.setMultipleDashCardAttributes({ dashcards: changes });
+    }
+  };
+
   renderGridItem = ({
     item: dc,
     breakpoint,
@@ -603,6 +674,9 @@ class DashboardGridInner extends Component<
       isEditing,
     );
 
+    const isHiddenOnPhone =
+      this.isPhonePreview && Boolean(getMobileSettings(dc).hidden);
+
     return (
       <Box
         key={String(dc.id)}
@@ -618,23 +692,65 @@ class DashboardGridInner extends Component<
           },
         )}
       >
-        {this.renderDashCard(dc, {
-          isMobile: breakpoint === "mobile",
-          gridItemWidth,
-          totalNumGridCols,
-          shouldAutoScrollTo,
-        })}
+        <Box h="100%" opacity={isHiddenOnPhone ? 0.35 : 1}>
+          {this.renderDashCard(dc, {
+            isMobile: breakpoint === "mobile",
+            gridItemWidth,
+            totalNumGridCols,
+            shouldAutoScrollTo,
+          })}
+        </Box>
+        {this.isPhonePreview && (
+          <Button
+            pos="absolute"
+            left="0.5rem"
+            bottom="0.5rem"
+            size="xs"
+            variant={isHiddenOnPhone ? "filled" : "default"}
+            style={{ zIndex: 3 }}
+            data-dontdrag
+            onClick={() => this.toggleHiddenOnPhone(dc)}
+          >
+            {isHiddenOnPhone ? "Mostrar no celular" : "Ocultar no celular"}
+          </Button>
+        )}
       </Box>
     );
   };
 
+  renderPhoneToolbar() {
+    return (
+      <Flex gap="md" align="center" justify="center" py="sm">
+        <SegmentedControl
+          data={[
+            { label: "Computador", value: "desktop" },
+            { label: "Celular", value: "phone" },
+          ]}
+          value={this.state.isPhonePreview ? "phone" : "desktop"}
+          onChange={(value) =>
+            this.setState({ isPhonePreview: value === "phone" })
+          }
+        />
+        {this.isPhonePreview && (
+          <Button variant="subtle" onClick={this.resetPhoneLayout}>
+            Voltar ao automático
+          </Button>
+        )}
+      </Flex>
+    );
+  }
+
   renderGrid() {
-    const { width } = this.props;
     const { layouts, visualizerModalStatus } = this.state;
-    const rowHeight = this.getRowHeight();
+    const isPhonePreview = this.isPhonePreview;
+    const width = isPhonePreview ? PHONE_PREVIEW_WIDTH : this.props.width;
+    const rowHeight = isPhonePreview ? MIN_ROW_HEIGHT : this.getRowHeight();
 
     return (
       <GridLayout<DashboardCard>
+        // remonta ao alternar, para não reaproveitar posições da outra versão
+        key={isPhonePreview ? "phone" : "desktop"}
+        allowMobileEditing={isPhonePreview}
         className={cx({
           [DashboardS.DashEditing]: this.isEditingLayout,
           [DashboardS.Mobile]: width < GRID_BREAKPOINTS.mobile,
@@ -663,8 +779,10 @@ class DashboardGridInner extends Component<
 
   render() {
     const { dashboard, width, forwardedRef, className, style, p } = this.props;
+    const showPhoneToolbar = this.props.isEditing && this.props.isAdmin;
     return (
       <Flex
+        direction={showPhoneToolbar ? "column" : "row"}
         align="center"
         justify="center"
         className={cx(
@@ -682,6 +800,7 @@ class DashboardGridInner extends Component<
         }}
         p={p}
       >
+        {showPhoneToolbar && this.renderPhoneToolbar()}
         {width > 0 ? this.renderGrid() : <div />}
         {this.renderReplaceCardModal()}
         {this.renderVisualizerModal()}

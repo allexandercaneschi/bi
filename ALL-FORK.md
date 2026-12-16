@@ -186,6 +186,17 @@ das telas capturadas com o site e a subcategoria. Se as colunas novas não apare
 
 Para criar uma nova: copie um arquivo de `AllViz/`, troque o identificador e adicione em `AllViz/index.ts`.
 
+## Versão de celular do painel
+
+Cada painel tem duas versões: a de computador e a de celular (app Android e navegador de celular, telas com menos
+de 753 px). Na **edição do painel**, o administrador vê o botão **Computador | Celular**. Em "Celular" dá para
+arrastar os cartões para mudar a ordem, ajustar a altura pelo canto do cartão, **Ocultar no celular** e
+**Voltar ao automático** (vale para a aba aberta). Salvar o painel grava as duas versões; a de computador não muda.
+Sem ajuste nenhum, o celular continua como no Metabase original.
+
+Fica em `visualization_settings["all.mobile"]` de cada cartão (`order`, `height` em linhas de 40 px, `hidden`),
+sem mudança no banco. Código: `frontend/src/metabase/dashboard/all-mobile-layout.ts` e `DashboardGrid.tsx`.
+
 ## Filtragem por cliente (um painel para todos os clientes)
 
 Um único painel "master" e um único conjunto de perguntas servem todos os clientes. O SQL das perguntas

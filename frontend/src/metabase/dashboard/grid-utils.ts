@@ -85,10 +85,11 @@ export function getInitialCardSizes(
 export function getLayouts(
   cards: BaseDashboardCard[],
   initialCardSizes: { [key: string]: { w: number; h: number } } | undefined,
+  { isPhonePreview = false }: { isPhonePreview?: boolean } = {},
 ) {
   const desktop = cards.map((card) =>
     getLayoutForDashCard(card, initialCardSizes),
   );
-  const mobile = generateMobileLayout(desktop);
+  const mobile = generateMobileLayout(desktop, { isPhonePreview });
   return { desktop, mobile };
 }

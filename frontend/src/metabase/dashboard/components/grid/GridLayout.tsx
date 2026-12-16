@@ -52,6 +52,11 @@ type OwnProps<T extends { id: number | null }> = {
   isEditing: boolean;
 
   /**
+   * Fork ALL: allows drag and resize in the phone preview of the editor
+   */
+  allowMobileEditing?: boolean;
+
+  /**
    * Called when the layout changes
    * @param layout - the new layout
    * @param breakpoint - the current breakpoint
@@ -80,6 +85,7 @@ export function GridLayout<T extends { id: number | null }>(
     margin: marginMap = {},
     rowHeight,
     isEditing,
+    allowMobileEditing = false,
     onLayoutChange,
     ...otherProps
   } = props;
@@ -166,6 +172,7 @@ export function GridLayout<T extends { id: number | null }>(
     // The prop layout includes all cards (visible and hidden), causing
     // incorrect y/height calculations. `localLayout` only includes visible cards.
     let lowestLayoutCellPoint = Math.max(
+      0,
       ...(localLayout ?? layout).map((l) => l.y + l.h),
     );
     if (isEditing) {
@@ -231,8 +238,8 @@ export function GridLayout<T extends { id: number | null }>(
       width={gridWidth}
       margin={margin}
       rowHeight={rowHeight}
-      isDraggable={isEditing && !isMobile}
-      isResizable={isEditing && !isMobile}
+      isDraggable={isEditing && (!isMobile || allowMobileEditing)}
+      isResizable={isEditing && (!isMobile || allowMobileEditing)}
       {...otherProps}
       autoSize={false}
       onLayoutChange={onLayoutChangeWrapped}
