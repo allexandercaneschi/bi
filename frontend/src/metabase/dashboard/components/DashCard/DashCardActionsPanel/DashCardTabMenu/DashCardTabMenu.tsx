@@ -45,13 +45,24 @@ export function DashCardTabMenu({
 
   return (
     <>
-      <Menu trigger="hover" onOpen={onOpen} onClose={onClose}>
+      {/*
+        Fork ALL: com muitas guias (11 no Painel do Cliente) a lista não cabe
+        nem abaixo nem acima do botão, e o Floating UI virava o menu de lado
+        a cada quadro, sem parar. Sem "flip" e com altura máxima e rolagem,
+        o menu fica parado.
+      */}
+      <Menu
+        trigger="hover"
+        onOpen={onOpen}
+        onClose={onClose}
+        middlewares={{ flip: false, shift: true }}
+      >
         <Menu.Target>
           <DashCardActionButton className={S.MoveDashCardActionStyled}>
             <DashCardActionButton.Icon name="move_card" />
           </DashCardActionButton>
         </Menu.Target>
-        <Menu.Dropdown>
+        <Menu.Dropdown mah="50vh" style={{ overflowY: "auto" }}>
           <Menu.Label>{t`Move to tab`}</Menu.Label>
           {tabsToShow.map((tab) => {
             return (

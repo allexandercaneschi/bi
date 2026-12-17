@@ -288,3 +288,10 @@ MB_SRC_URL=http://localhost:3002 MB_SRC_KEY=<chave do teste> \
 MB_URL=http://localhost:3000 MB_KEY=<chave da produção> \
 python3 all-publicar-painel.py --grupos            # confira e repita com --aplicar
 ```
+
+## Menu "Mover para a guia" parado
+
+`DashCardTabMenu.tsx`: com muitas guias (11 no Painel do Cliente) a lista não cabe nem abaixo nem acima do botão
+e o Floating UI virava o menu de lado a cada quadro (mais de mil mudanças por 3 s), travando o clique. Agora o
+menu usa `middlewares={{ flip: false, shift: true }}`, altura máxima de 50vh e rolagem. Não afeta o visual
+fora do menu. É um problema do Metabase original, também no modo Computador.
