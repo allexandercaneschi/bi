@@ -1,16 +1,10 @@
 import _ from "underscore";
 
 import {
-  MOBILE_MIN_CARD_HEIGHT,
   getMobileSettings,
-  sortForMobile,
+  placeOnPhone,
 } from "metabase/dashboard/all-mobile-layout";
-import { getMobileHeight } from "metabase/visualizations/shared/utils/sizes";
 import type { BaseDashboardCard } from "metabase-types/api";
-
-function sumVerticalSpace(layout: DashcardLayout[]) {
-  return layout.reduce((sum, current) => sum + current.h, 0);
-}
 
 type DashcardLayout = {
   dashcard: BaseDashboardCard;
@@ -23,31 +17,41 @@ type DashcardLayout = {
   y: number;
 };
 
+/**
+ * Fork ALL: grade de celular com 4 colunas e células quadradas. Usa a posição
+ * salva em cada cartão e, onde não há, uma posição automática. `useSaved: false`
+ * devolve só a automática (serve de base para "Voltar ao automático").
+ */
 export function generateMobileLayout(
   desktopLayout: DashcardLayout[],
-  { isPhonePreview = false }: { isPhonePreview?: boolean } = {},
+  {
+    isPhonePreview = false,
+    useSaved = true,
+  }: { isPhonePreview?: boolean; useSaved?: boolean } = {},
 ) {
-  const mobile: DashcardLayout[] = [];
-  sortForMobile(desktopLayout, (item) => item.dashcard).forEach((item) => {
-    const card = item.dashcard.card;
-    const settings = getMobileSettings(item.dashcard);
+  // na prévia o cartão oculto continua na tela, para poder voltar
+  const shown = desktopLayout.filter(
+    (item) => isPhonePreview || !getMobileSettings(item.dashcard).hidden,
+  );
 
-    // na prévia o cartão oculto continua na tela, para poder voltar
-    if (settings.hidden && !isPhonePreview) {
-      return;
-    }
-
-    mobile.push({
-      ...item,
-      x: 0,
-      y: sumVerticalSpace(mobile),
-      h: settings.height ?? getMobileHeight(card.display, item.h),
-      w: 1,
-      minW: 1,
-      ...(isPhonePreview && { minH: MOBILE_MIN_CARD_HEIGHT }),
-    });
-  });
-  return mobile;
+  return placeOnPhone(
+    shown.map((item) => ({
+      item,
+      i: item.i,
+      dashcard: item.dashcard,
+      display: item.dashcard.card.display,
+      desktopHeight: item.h,
+    })),
+    { useSaved },
+  ).map(({ item, x, y, w, h }) => ({
+    ...item,
+    x,
+    y,
+    w,
+    h,
+    minW: 1,
+    minH: 1,
+  }));
 }
 
 type GenerateGridBackgroundOptions = {

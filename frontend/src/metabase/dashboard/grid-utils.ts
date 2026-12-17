@@ -93,3 +93,17 @@ export function getLayouts(
   const mobile = generateMobileLayout(desktop, { isPhonePreview });
   return { desktop, mobile };
 }
+
+/** Fork ALL: grade de celular automática (ignora o que está salvo nos cartões). */
+export function getAutoPhoneLayout(
+  cards: BaseDashboardCard[],
+  initialCardSizes: { [key: string]: { w: number; h: number } } | undefined,
+) {
+  const desktop = cards.map((card) =>
+    getLayoutForDashCard(card, initialCardSizes),
+  );
+  return generateMobileLayout(desktop, {
+    isPhonePreview: true,
+    useSaved: false,
+  });
+}

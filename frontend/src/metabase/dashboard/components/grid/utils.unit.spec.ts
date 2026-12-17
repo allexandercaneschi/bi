@@ -1,4 +1,3 @@
-import { MOBILE_DEFAULT_CARD_HEIGHT } from "metabase/visualizations/shared/utils/sizes";
 import type { VisualizationDisplay } from "metabase-types/api";
 import {
   createMockCard,
@@ -10,101 +9,150 @@ import { generateMobileLayout } from "./utils";
 const createMockDashcardLayout = (
   height: number,
   display: VisualizationDisplay,
+  visualization_settings: object = {},
+  id = 1,
 ) => {
   return {
     dashcard: createMockDashboardCard({
+      id,
       card: createMockCard({ display }),
+      visualization_settings,
     }),
     h: height,
     w: 10,
     x: 0,
     y: 0,
-    i: "1",
+    i: String(id),
     minW: 10,
     minH: 10,
   };
 };
 
 describe("generateMobileLayout", () => {
-  describe("height behavior", () => {
-    it("should use height=1 for action cards", () => {
-      const result = generateMobileLayout([
-        createMockDashcardLayout(10, "action"),
-      ]);
-      expect(result[0].h).toBe(1);
+  describe("automatic size (4 columns, square cells)", () => {
+    it("should use a full-width, 1-cell row for action, link and heading cards", () => {
+      (["action", "link", "heading"] as VisualizationDisplay[]).forEach(
+        (display) => {
+          const [item] = generateMobileLayout([
+            createMockDashcardLayout(10, display),
+          ]);
+          expect([item.w, item.h]).toEqual([4, 1]);
+        },
+      );
     });
 
-    it("should use height=1 for link cards", () => {
-      const result = generateMobileLayout([
-        createMockDashcardLayout(10, "link"),
-      ]);
-      expect(result[0].h).toBe(1);
-    });
-
-    it("should preserve desktop height for text cards", () => {
-      const result = generateMobileLayout([
-        createMockDashcardLayout(15, "text"),
-      ]);
-      expect(result[0].h).toBe(15);
-    });
-
-    it("should use height=2 for heading cards", () => {
-      const result = generateMobileLayout([
-        createMockDashcardLayout(10, "heading"),
-      ]);
-      expect(result[0].h).toBe(2);
-    });
-
-    it("should use height=4 for scalar cards", () => {
-      const result = generateMobileLayout([
+    it("should use half width and 1 cell for scalar cards", () => {
+      const [item] = generateMobileLayout([
         createMockDashcardLayout(10, "scalar"),
       ]);
-      expect(result[0].h).toBe(4);
+      expect([item.w, item.h]).toEqual([2, 1]);
     });
 
-    it("should use default height (6) for other visualization types", () => {
-      const types: VisualizationDisplay[] = [
-        "bar",
-        "line",
-        "pie",
-        "table",
-        "area",
-      ];
-      types.forEach((type) => {
-        const result = generateMobileLayout([
-          createMockDashcardLayout(10, type),
-        ]);
-        expect(result[0].h).toBe(MOBILE_DEFAULT_CARD_HEIGHT);
-      });
+    it("should scale text cards with the desktop height, between 1 and 3 cells", () => {
+      const heights = [2, 8, 40].map(
+        (h) => generateMobileLayout([createMockDashcardLayout(h, "text")])[0].h,
+      );
+      expect(heights).toEqual([1, 2, 3]);
+    });
+
+    it("should use full width and 2 cells for other visualization types", () => {
+      (["bar", "line", "pie", "table", "area"] as VisualizationDisplay[]).forEach(
+        (display) => {
+          const [item] = generateMobileLayout([
+            createMockDashcardLayout(10, display),
+          ]);
+          expect([item.w, item.h]).toEqual([4, 2]);
+        },
+      );
     });
   });
 
   describe("layout behavior", () => {
-    it("should stack cards vertically with correct y-positions", () => {
+    it("should place two scalar cards side by side and wrap to the next row", () => {
       const result = generateMobileLayout([
-        createMockDashcardLayout(10, "action"), // h=1
-        createMockDashcardLayout(10, "scalar"), // h=4
-        createMockDashcardLayout(10, "text"), // h=10
+        createMockDashcardLayout(10, "scalar", {}, 1),
+        createMockDashcardLayout(10, "scalar", {}, 2),
+        createMockDashcardLayout(10, "bar", {}, 3),
+        createMockDashcardLayout(10, "scalar", {}, 4),
       ]);
 
-      expect(result[0].y).toBe(0);
-      expect(result[1].y).toBe(1); // after action card
-      expect(result[2].y).toBe(5); // after action + scalar
+      expect(result.map(({ x, y }) => [x, y])).toEqual([
+        [0, 0],
+        [2, 0],
+        [0, 1],
+        [0, 3],
+      ]);
     });
 
-    it("should set width=1, minWidth=1, and x=0 for all cards", () => {
+    it("should keep minW and minH at 1 so every cell can be resized", () => {
       const result = generateMobileLayout([
         createMockDashcardLayout(10, "bar"),
-        createMockDashcardLayout(10, "scalar"),
       ]);
+      expect(result[0].minW).toBe(1);
+      expect(result[0].minH).toBe(1);
+    });
+  });
 
-      result.forEach((layout) => {
-        expect(layout.w).toBe(1);
-        expect(layout.x).toBe(0);
+  describe("saved phone layout", () => {
+    const saved = (x: number, y: number, w: number, h: number) => ({
+      "all.mobile": { x, y, w, h },
+    });
 
-        // minWidth must be >= width, otherwise GridLayout throws a prop type validation error
-        expect(layout.minW).toBe(1);
-      });
+    it("should use the saved position and size", () => {
+      const result = generateMobileLayout([
+        createMockDashcardLayout(10, "bar", saved(2, 0, 2, 3), 1),
+      ]);
+      expect([result[0].x, result[0].y, result[0].w, result[0].h]).toEqual([
+        2, 0, 2, 3,
+      ]);
+    });
+
+    it("should ignore the saved layout with useSaved: false", () => {
+      const result = generateMobileLayout(
+        [createMockDashcardLayout(10, "bar", saved(2, 0, 2, 3), 1)],
+        { useSaved: false },
+      );
+      expect([result[0].x, result[0].w, result[0].h]).toEqual([0, 4, 2]);
+    });
+
+    it("should put cards without a saved position below the saved ones", () => {
+      const result = generateMobileLayout([
+        createMockDashcardLayout(10, "bar", saved(0, 0, 4, 3), 1),
+        createMockDashcardLayout(10, "bar", {}, 2),
+      ]);
+      expect(result[1].y).toBe(3);
+    });
+
+    it("should ignore old values from the previous one-column version", () => {
+      const result = generateMobileLayout([
+        createMockDashcardLayout(
+          10,
+          "bar",
+          { "all.mobile": { order: 3, height: 9 } },
+          1,
+        ),
+      ]);
+      expect([result[0].w, result[0].h]).toEqual([4, 2]);
+    });
+  });
+
+  describe("hidden cards", () => {
+    const hidden = { "all.mobile": { hidden: true } };
+
+    it("should leave hidden cards out of the phone layout", () => {
+      const result = generateMobileLayout([
+        createMockDashcardLayout(10, "bar", hidden, 1),
+        createMockDashcardLayout(10, "bar", {}, 2),
+      ]);
+      expect(result.map((item) => item.i)).toEqual(["2"]);
+    });
+
+    it("should keep hidden cards in the editor preview", () => {
+      const result = generateMobileLayout(
+        [createMockDashcardLayout(10, "bar", hidden, 1)],
+        { isPhonePreview: true },
+      );
+      expect(result).toHaveLength(1);
     });
   });
 });

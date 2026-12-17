@@ -189,13 +189,19 @@ Para criar uma nova: copie um arquivo de `AllViz/`, troque o identificador e adi
 ## Versão de celular do painel
 
 Cada painel tem duas versões: a de computador e a de celular (app Android e navegador de celular, telas com menos
-de 753 px). Na **edição do painel**, o administrador vê o botão **Computador | Celular**. Em "Celular" dá para
-arrastar os cartões para mudar a ordem, ajustar a altura pelo canto do cartão, **Ocultar no celular** e
-**Voltar ao automático** (vale para a aba aberta). Salvar o painel grava as duas versões; a de computador não muda.
-Sem ajuste nenhum, o celular continua como no Metabase original.
+de 753 px). No celular a grade tem **4 colunas com células quadradas** (a largura de uma coluna é igual à altura
+de uma linha, como na grade do computador). Na **edição do painel**, o administrador vê o botão
+**Computador | Celular**. Em "Celular" dá para arrastar e redimensionar os cartões nessa grade, **Ocultar no
+celular** e **Voltar ao automático** (vale para a aba aberta). Salvar o painel grava as duas versões; a de
+computador não muda.
 
-Fica em `visualization_settings["all.mobile"]` de cada cartão (`order`, `height` em linhas de 40 px, `hidden`),
-sem mudança no banco. Código: `frontend/src/metabase/dashboard/all-mobile-layout.ts` e `DashboardGrid.tsx`.
+Sem ajuste nenhum o celular usa um tamanho automático: gráficos e tabelas em largura total (4 colunas × 2 linhas),
+indicadores (scalar) com meia largura, lado a lado, e avisos/títulos em uma linha.
+
+Fica em `visualization_settings["all.mobile"]` de cada cartão (`x`, `y`, `w`, `h` em células e `hidden`), sem
+mudança no banco. Ao mexer na prévia, a posição de todos os cartões da aba é salva; cartões novos (sem posição)
+entram embaixo. Valores da versão de 1 coluna (`order`, `height`) são ignorados. Código:
+`frontend/src/metabase/dashboard/all-mobile-layout.ts`, `components/grid/utils.ts` e `DashboardGrid.tsx`.
 
 ## Filtragem por cliente (um painel para todos os clientes)
 

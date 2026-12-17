@@ -39,7 +39,6 @@ import {
   MIN_ROW_HEIGHT,
 } from "metabase/utils/dashboard_grid";
 import LegendS from "metabase/visualizations/components/Legend.module.css";
-import { getMobileHeight } from "metabase/visualizations/shared/utils/sizes";
 import { VisualizerModal } from "metabase/visualizer/components/VisualizerModal";
 import {
   isVisualizerDashboardCard,
@@ -68,13 +67,17 @@ import {
   trashDashboardQuestion,
 } from "../actions";
 import {
+  PHONE_COLUMNS,
+  PHONE_MARGIN,
   PHONE_PREVIEW_WIDTH,
   getMobileChanges,
+  getPhoneCellSize,
   getMobileSettings,
   withMobileSettings,
 } from "../all-mobile-layout";
 import { type DashboardContextReturned, useDashboardContext } from "../context";
 import {
+  getAutoPhoneLayout,
   getInitialCardSizes,
   getLayoutForDashCard,
   getLayouts,
@@ -318,11 +321,12 @@ class DashboardGridInner extends Component<
 
     // Fork ALL: the phone preview saves its own order and heights
     if (this.isPhonePreview && breakpoint === "mobile") {
+      const cards = this.getVisibleCards();
       const changes = getMobileChanges(
-        this.getVisibleCards(),
+        cards,
         layout,
-        (dashcard) =>
-          getMobileHeight(dashcard.card.display, dashcard.size_y ?? 0),
+        this.state.layouts.mobile,
+        getAutoPhoneLayout(cards, this.state.initialCardSizes),
       );
       if (changes.length > 0) {
         setMultipleDashCardAttributes({ dashcards: changes });
@@ -744,7 +748,11 @@ class DashboardGridInner extends Component<
     const { layouts, visualizerModalStatus } = this.state;
     const isPhonePreview = this.isPhonePreview;
     const width = isPhonePreview ? PHONE_PREVIEW_WIDTH : this.props.width;
-    const rowHeight = isPhonePreview ? MIN_ROW_HEIGHT : this.getRowHeight();
+    // Fork ALL: em tela estreita a grade tem 4 colunas e células quadradas
+    const isPhoneWidth = isPhonePreview || width < GRID_BREAKPOINTS.desktop;
+    const rowHeight = isPhoneWidth
+      ? getPhoneCellSize(width)
+      : this.getRowHeight();
 
     return (
       <GridLayout<DashboardCard>
@@ -761,9 +769,12 @@ class DashboardGridInner extends Component<
         })}
         layouts={layouts}
         breakpoints={GRID_BREAKPOINTS}
-        cols={GRID_COLUMNS}
+        cols={{ ...GRID_COLUMNS, mobile: PHONE_COLUMNS }}
         width={width}
-        margin={{ desktop: [6, 6], mobile: [6, 10] }}
+        margin={{
+          desktop: [6, 6],
+          mobile: [PHONE_MARGIN, PHONE_MARGIN],
+        }}
         containerPadding={[0, 0]}
         rowHeight={rowHeight}
         onLayoutChange={this.onLayoutChange}
