@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { t } from "ttag";
 import { uniq } from "underscore";
 
@@ -55,7 +56,34 @@ function groupTabs(tabs: { id: number; name: string }[]): TabGroup[] {
   return groups;
 }
 
+/**
+ * ALL Tecnologias: no celular as abas viram um menu de escolha ("Estações ▾"), porque a fila de abas
+ * obrigava a rolar para o lado. Vale para a tela estreita (até 752 px, como a grade do painel) fora da edição.
+ */
+const PHONE_QUERY = "(max-width: 752px)";
+
+const canMatchMedia = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function";
+
+function useIsPhoneWidth() {
+  const [isPhone, setIsPhone] = useState(
+    () => canMatchMedia() && window.matchMedia(PHONE_QUERY).matches,
+  );
+  useEffect(() => {
+    if (!canMatchMedia()) {
+      return;
+    }
+    const query = window.matchMedia(PHONE_QUERY);
+    const onChange = () => setIsPhone(query.matches);
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return isPhone;
+}
+
 export function DashboardTabs() {
+  const isPhone = useIsPhoneWidth();
   const { isEditing = false, dashboard } = useDashboardContext();
   const { modalContent, show } = useConfirmation();
 
@@ -152,6 +180,37 @@ export function DashboardTabs() {
         });
       },
     });
+  }
+
+  if (isPhone && !isEditing && hasMultipleTabs) {
+    return (
+      <Flex w="100%" className={S.dashboardTabs}>
+        <select
+          aria-label={t`Tab`}
+          value={selectedTabId ?? ""}
+          onChange={(event) => selectTab(Number(event.target.value))}
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            height: 44,
+            padding: "0 12px",
+            fontSize: 16,
+            fontWeight: 700,
+            fontFamily: "inherit",
+            color: "var(--mb-color-text-primary)",
+            background: "var(--mb-color-background-primary)",
+            border: "1px solid var(--mb-color-border)",
+            borderRadius: 8,
+          }}
+        >
+          {tabs.map((tab) => (
+            <option key={tab.id} value={tab.id}>
+              {tab.name.split(TAB_GROUP_SEPARATOR).join(" · ")}
+            </option>
+          ))}
+        </select>
+      </Flex>
+    );
   }
 
   const groups = isEditing ? [] : groupTabs(tabs);

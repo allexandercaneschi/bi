@@ -7,6 +7,7 @@ import _ from "underscore";
 
 import CS from "metabase/css/core/index.css";
 import { setParameterValuesFromQueryParams } from "metabase/dashboard/actions/parameters";
+import { getMobileView } from "metabase/dashboard/all-mobile-view";
 import { useDashboardContext } from "metabase/dashboard/context";
 import { useClickBehaviorData } from "metabase/dashboard/hooks";
 import { useResponsiveParameterList } from "metabase/dashboard/hooks/use-responsive-parameter-list";
@@ -63,6 +64,7 @@ import type {
 
 import { CollapsibleDashboardParameterList } from "../CollapsibleDashboardParameterList";
 
+import { AllMobileCards } from "./AllMobileCards";
 import { ClickBehaviorSidebarOverlay } from "./ClickBehaviorSidebarOverlay/ClickBehaviorSidebarOverlay";
 import { DashCardMenu } from "./DashCardMenu/DashCardMenu";
 import { DashCardParameterMapper } from "./DashCardParameterMapper/DashCardParameterMapper";
@@ -313,6 +315,16 @@ export function DashCardVisualization({
   const series =
     PLUGIN_CONTENT_TRANSLATION.useTranslateSeries(untranslatedSeries);
 
+  // ALL: no celular, tabela marcada com "all.mobileView" vira cartões (sem rolagem para o lado).
+  const mobileView = isMobile ? getMobileView(dashcard) : null;
+  const mobileCards =
+    mobileView &&
+    dashcard.card.display === "table" &&
+    series[0]?.data?.rows &&
+    !error ? (
+      <AllMobileCards series={series} view={mobileView} />
+    ) : null;
+
   const handleOnUpdateVisualizationSettings = useCallback(
     (settings: VisualizationSettings) => {
       onUpdateVisualizationSettings(dashcard.id, settings);
@@ -561,7 +573,7 @@ export function DashCardVisualization({
           isEditingParameter={isEditingParameter}
           isMobile={isMobile}
           actionButtons={actionButtons}
-          replacementContent={visualizationOverlay}
+          replacementContent={visualizationOverlay ?? mobileCards}
           getExtraDataForClick={getExtraDataForClick}
           onUpdateVisualizationSettings={handleOnUpdateVisualizationSettings}
           onTogglePreviewing={onTogglePreviewing}

@@ -203,6 +203,36 @@ mudança no banco. Ao mexer na prévia, a posição de todos os cartões da aba 
 entram embaixo. Valores da versão de 1 coluna (`order`, `height`) são ignorados. Código:
 `frontend/src/metabase/dashboard/all-mobile-layout.ts`, `components/grid/utils.ts` e `DashboardGrid.tsx`.
 
+### Tabelas como cartões no celular
+
+Tabela larga obriga a rolar para o lado. No celular, uma tabela cujo cartão tenha
+`visualization_settings["all.mobileView"]` é mostrada como cartões (a de computador não muda). Também fica salvo
+só no painel. Formato:
+
+```json
+{ "modo": "cartoes" | "lista",
+  "titulo": "Cliente", "subtitulo": "Usuário", "etiqueta": "Uso da Cota",
+  "sinal": [{ "coluna": "Uso da Cota", "nivel": "amarelo", "maiorOuIgual": 70 }],
+  "esconder": ["ID"] }
+```
+
+- **`cartoes`**: um cartão por linha, tudo visível, sem toque (Backup, Firewall e Internet). Título = 1ª coluna
+  (ou `titulo`); etiqueta colorida = 1ª coluna de situação/"Uso" (ou `etiqueta`); colunas do tipo `Wan 1`,
+  `Wan 1 Ping (ms)`, `Wan 1 Down (Mbps)` viram um bloco "Wan 1" (a coluna `Wan 1` é a etiqueta do bloco); o resto
+  vira "rótulo e valor", em 2 colunas.
+- **`lista`**: uma linha por item com sinal verde, amarelo ou vermelho; tocar mostra o restante (Estações, Servidores).
+- **Sinal** sem `sinal` definido: colunas de percentual (CPU, Memória, Disco, Uso) com 90 ou mais = vermelho e 80 ou mais =
+  amarelo; situação "Offline", "Indisponível", "Falhou" = vermelho e "Atenção", "Aviso" = amarelo; o resto, verde. O
+  sinal da linha é o pior entre as colunas. Com `sinal`, valem só as regras dadas.
+
+Código: `dashboard/all-mobile-view.ts` (lógica pura), `components/DashCard/AllMobileCards.tsx` e o ponto de ligação em
+`DashCardVisualization.tsx` (`replacementContent`).
+
+### Abas em menu no celular
+
+Em tela de até 752 px, fora da edição, as abas do painel viram uma caixa de escolha ("Estações ▾"); sub-abas
+aparecem como `Grupo · Sub-aba`. No computador a fila de abas é a de sempre. Código: `DashboardTabs.tsx`.
+
 ## Filtragem por cliente (um painel para todos os clientes)
 
 Um único painel "master" e um único conjunto de perguntas servem todos os clientes. O SQL das perguntas
