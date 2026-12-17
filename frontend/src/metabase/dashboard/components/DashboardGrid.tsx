@@ -28,6 +28,7 @@ import {
   Button,
   Flex,
   type FlexProps,
+  Icon,
   SegmentedControl,
 } from "metabase/ui";
 import { isQuestionDashCard } from "metabase/utils/dashboard";
@@ -709,13 +710,19 @@ class DashboardGridInner extends Component<
             pos="absolute"
             left="0.5rem"
             bottom="0.5rem"
-            size="xs"
+            size="compact-xs"
             variant={isHiddenOnPhone ? "filled" : "default"}
             style={{ zIndex: 3 }}
             data-dontdrag
+            aria-label={
+              isHiddenOnPhone ? "Mostrar no celular" : "Ocultar no celular"
+            }
+            title={
+              isHiddenOnPhone ? "Mostrar no celular" : "Ocultar no celular"
+            }
             onClick={() => this.toggleHiddenOnPhone(dc)}
           >
-            {isHiddenOnPhone ? "Mostrar no celular" : "Ocultar no celular"}
+            <Icon name={isHiddenOnPhone ? "eye" : "eye_crossed_out"} />
           </Button>
         )}
       </Box>
