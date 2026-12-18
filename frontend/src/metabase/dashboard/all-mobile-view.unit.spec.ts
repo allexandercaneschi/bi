@@ -1,5 +1,6 @@
 import {
   getMobileView,
+  valeNestaTela,
   montaEstrutura,
   nivelDaCelula,
   nivelDaLinha,
@@ -61,6 +62,16 @@ describe("all-mobile-view", () => {
     ).toBe("amarelo");
   });
 
+  it("'Sem dados' é neutro e não pesa no sinal da linha", () => {
+    expect(nivelDaCelula("Wan 1", "Sem dados")).toBe("neutro");
+    expect(nivelDaCelula("Status", "N/D")).toBe("neutro");
+    expect(nivelDaCelula("Wan 2", "-")).toBe("neutro");
+    expect(nivelDaLinha(["Host", "Wan 1"], ["a", "Sem dados"])).toBe("verde");
+    expect(
+      nivelDaLinha(["Status", "CPU %"], ["Sem dados", 95]),
+    ).toBe("vermelho");
+  });
+
   it("regras do cartão substituem as automáticas", () => {
     const regras = [
       { coluna: "Uso da Cota", nivel: "amarelo" as const, maiorOuIgual: 70 },
@@ -79,5 +90,14 @@ describe("all-mobile-view", () => {
     );
     expect(e.subtitulo).toBe(2);
     expect(e.valores).toEqual([1, 3]);
+  });
+
+  it("'onde' escolhe em quais telas a tabela vira lista ou cartões", () => {
+    const celular = { modo: "lista" as const };
+    const todas = { modo: "cartoes" as const, onde: "todas" as const };
+    expect(valeNestaTela(null, true)).toBe(false);
+    expect(valeNestaTela(celular, true)).toBe(true);
+    expect(valeNestaTela(celular, false)).toBe(false);
+    expect(valeNestaTela(todas, false)).toBe(true);
   });
 });

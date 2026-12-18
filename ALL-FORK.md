@@ -210,7 +210,7 @@ Tabela larga obriga a rolar para o lado. No celular, uma tabela cujo cartão ten
 só no painel. Formato:
 
 ```json
-{ "modo": "cartoes" | "lista",
+{ "modo": "cartoes" | "lista", "onde": "celular" | "todas",
   "titulo": "Cliente", "subtitulo": "Usuário", "etiqueta": "Uso da Cota",
   "sinal": [{ "coluna": "Uso da Cota", "nivel": "amarelo", "maiorOuIgual": 70 }],
   "esconder": ["ID"] }
@@ -225,8 +225,16 @@ só no painel. Formato:
   amarelo; situação "Offline", "Indisponível", "Falhou" = vermelho e "Atenção", "Aviso" = amarelo; o resto, verde. O
   sinal da linha é o pior entre as colunas. Com `sinal`, valem só as regras dadas.
 
-Código: `dashboard/all-mobile-view.ts` (lógica pura), `components/DashCard/AllMobileCards.tsx` e o ponto de ligação em
-`DashCardVisualization.tsx` (`replacementContent`).
+- **`onde`**: `celular` (padrão) ou `todas` (também no computador). "Sem dados", "-" e "N/D" ficam cinza (neutro).
+
+**Como configurar sem API:** no painel, em edição, clique na engrenagem do cartão da tabela, seção **Celular e cartões**:
+Tabela / Lista / Cartões, só no celular ou em todas as telas, colunas de título, texto abaixo do título, etiqueta e
+colunas escondidas. Escolher "Tabela" remove a configuração. As regras de `sinal` (e "Wan 1") continuam só por JSON; o
+formulário as preserva.
+
+Código: `dashboard/all-mobile-view.ts` (lógica pura), `components/DashCard/AllMobileCards.tsx`, o ponto de ligação em
+`DashCardVisualization.tsx` (`replacementContent`) e o formulário `visualizations/components/settings/ChartSettingAllMobileView.tsx`
+(registrado na `Table.tsx` como a opção `all.mobileView`).
 
 ### Abas em menu no celular
 

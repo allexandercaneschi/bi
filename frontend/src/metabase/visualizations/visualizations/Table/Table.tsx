@@ -12,6 +12,7 @@ import {
   trackTableFreezeRowsEnabled,
 } from "metabase/visualizations/analytics";
 import ChartSettingLinkUrlInput from "metabase/visualizations/components/settings/ChartSettingLinkUrlInput";
+import { ChartSettingAllMobileView } from "metabase/visualizations/components/settings/ChartSettingAllMobileView";
 import { ChartSettingNumberInput } from "metabase/visualizations/components/settings/ChartSettingNumberInput";
 import {
   ChartSettingsTableFormatting,
@@ -267,6 +268,18 @@ export class Table extends Component<TableProps, TableState> {
     },
     ...tableColumnSettings({ isShowingDetailsOnlyColumns: false }),
     "table.column_widths": {},
+    // Fork ALL: tabela como lista ou cartões (celular ou todas as telas)
+    "all.mobileView": {
+      getSection: () => "Celular e cartões",
+      title: "Mostrar a tabela como",
+      widget: ChartSettingAllMobileView,
+      getDefault: () => undefined,
+      getProps: (series: Series, settings: ComputedVisualizationSettings) => ({
+        colunas: (series[0]?.data?.cols ?? []).map((col: DatasetColumn) =>
+          getTitleForColumn(col, series, settings),
+        ),
+      }),
+    },
     [DataGrid.COLUMN_FORMATTING_SETTING]: {
       getSection: () => t`Conditional Formatting`,
       widget: ChartSettingsTableFormatting,

@@ -7,7 +7,7 @@ import _ from "underscore";
 
 import CS from "metabase/css/core/index.css";
 import { setParameterValuesFromQueryParams } from "metabase/dashboard/actions/parameters";
-import { getMobileView } from "metabase/dashboard/all-mobile-view";
+import { getMobileView, valeNestaTela } from "metabase/dashboard/all-mobile-view";
 import { useDashboardContext } from "metabase/dashboard/context";
 import { useClickBehaviorData } from "metabase/dashboard/hooks";
 import { useResponsiveParameterList } from "metabase/dashboard/hooks/use-responsive-parameter-list";
@@ -315,8 +315,11 @@ export function DashCardVisualization({
   const series =
     PLUGIN_CONTENT_TRANSLATION.useTranslateSeries(untranslatedSeries);
 
-  // ALL: no celular, tabela marcada com "all.mobileView" vira cartões (sem rolagem para o lado).
-  const mobileView = isMobile ? getMobileView(dashcard) : null;
+  // ALL: tabela marcada com "all.mobileView" vira (no celular ou em todas as telas, conforme "onde") cartões (sem rolagem para o lado).
+  const configuredView = getMobileView(dashcard);
+  const mobileView = valeNestaTela(configuredView, isMobile)
+    ? configuredView
+    : null;
   const mobileCards =
     mobileView &&
     dashcard.card.display === "table" &&

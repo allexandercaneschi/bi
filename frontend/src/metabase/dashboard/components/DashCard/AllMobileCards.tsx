@@ -22,6 +22,7 @@ const COR: Record<Nivel, string> = {
   verde: "#1baf7a",
   amarelo: "#eda100",
   vermelho: "#e5555a",
+  neutro: "#8a94a6",
 };
 
 const TEXTO_SECUNDARIO = "var(--mb-color-text-secondary)";

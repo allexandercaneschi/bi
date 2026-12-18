@@ -14,7 +14,7 @@
 
 export const MOBILE_VIEW_KEY = "all.mobileView";
 
-export type Nivel = "vermelho" | "amarelo" | "verde";
+export type Nivel = "vermelho" | "amarelo" | "verde" | "neutro";
 
 export type RegraSinal = {
   /** Nome da coluna, como aparece na tabela. */
@@ -30,6 +30,8 @@ export type RegraSinal = {
 
 export type MobileView = {
   modo: "cartoes" | "lista";
+  /** Onde vale: só no celular (padrão) ou em todas as telas. */
+  onde?: "celular" | "todas";
   /** Coluna do título do cartão (padrão: a primeira). */
   titulo?: string;
   /** Coluna do texto pequeno abaixo do título (só no modo lista). */
@@ -55,6 +57,11 @@ export function getMobileView(
   return view as MobileView;
 }
 
+/** A tabela vira lista/cartões nesta tela? */
+export function valeNestaTela(view: MobileView | null, isMobile: boolean) {
+  return view != null && (isMobile || view.onde === "todas");
+}
+
 export function semAcento(texto: unknown): string {
   return String(texto ?? "")
     .normalize("NFD")
@@ -64,7 +71,7 @@ export function semAcento(texto: unknown): string {
 }
 
 const piorQue = (a: Nivel, b: Nivel): Nivel => {
-  const ordem: Nivel[] = ["verde", "amarelo", "vermelho"];
+  const ordem: Nivel[] = ["neutro", "verde", "amarelo", "vermelho"];
   return ordem.indexOf(a) >= ordem.indexOf(b) ? a : b;
 };
 
@@ -75,6 +82,7 @@ const COLUNA_DE_PERCENTUAL = /%|\buso\b|ocupa|cpu|mem|disco/;
 const COLUNA_DE_SITUACAO = /status|situa|disponib/;
 const SITUACAO_RUIM =
   /^(offline|indispon|desligad|falh|erro|critic|sem resposta|down|parado)/;
+const SEM_INFORMACAO = /^(sem dados|sem informacao|nao informado|n\/?d|-+)$/;
 const SITUACAO_ATENCAO = /(aten|aviso|alert|parcial|lent|manuten|atrasad)/;
 
 export function ehColunaDeSituacao(titulo: string): boolean {
@@ -90,8 +98,12 @@ export function ehColunaDePercentual(titulo: string): boolean {
  * colunas de percentual (CPU, Memória, Disco, Uso...) com 90 ou mais = vermelho e
  * 80 ou mais = amarelo; colunas de situação (Status, Disponibilidade...) com
  * "Offline", "Indisponível", "Falhou"... = vermelho e "Atenção", "Aviso"... = amarelo.
+ * Texto "Sem dados" (ou "-", "N/D") em qualquer coluna = neutro (cinza), nem bom nem ruim.
  */
 export function nivelAutomatico(titulo: string, valor: unknown): Nivel {
+  if (typeof valor === "string" && SEM_INFORMACAO.test(semAcento(valor))) {
+    return "neutro";
+  }
   if (ehNumero(valor) && ehColunaDePercentual(titulo)) {
     if (valor >= 90) {
       return "vermelho";
